@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsNotEmpty } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEnum, IsNotEmpty, IsNumber, IsOptional, Min } from 'class-validator';
 import { PaymentMethod } from './order.enums.js';
 
 export class PayOrderDto {
@@ -13,4 +13,10 @@ export class PayOrderDto {
     message: 'Phương thức thanh toán phải là CASH, QR hoặc CARD',
   })
   paymentMethod!: PaymentMethod;
+
+  @ApiPropertyOptional({ example: 100000, description: 'Tiền khách đưa (nếu trả tiền mặt)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  cashReceived?: number;
 }

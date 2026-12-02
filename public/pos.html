@@ -203,9 +203,22 @@
       </div>
 
       <!-- Billing Summary & Action Buttons -->
-      <div class="p-5 border-t border-stone-200 bg-stone-50/70 shrink-0 space-y-4">
+      <div class="p-4 border-t border-stone-200 bg-stone-50/70 shrink-0 space-y-3">
+        <!-- Discount & Order Note -->
+        <div class="space-y-2 bg-white p-2.5 rounded-xl border border-stone-200/80">
+          <div class="flex items-center gap-1.5">
+            <select id="discountType" onchange="renderCart()" class="text-[11px] font-bold bg-stone-100 border border-stone-200 rounded-lg px-2 py-1 text-stone-700">
+              <option value="AMOUNT">Giảm ₫</option>
+              <option value="PERCENT">Giảm %</option>
+            </select>
+            <input type="number" id="discountInput" min="0" value="0" oninput="renderCart()" placeholder="0" class="w-20 text-xs font-bold text-right bg-stone-50 border border-stone-200 rounded-lg px-2 py-1">
+            <input type="text" id="discountNoteInput" placeholder="Mã/Lý do giảm..." class="flex-1 text-[11px] bg-stone-50 border border-stone-200 rounded-lg px-2 py-1">
+          </div>
+          <input type="text" id="orderNoteInput" oninput="saveCartDraft()" placeholder="Ghi chú đơn hàng (VD: ít đá, mang lên trước...)" class="w-full text-[11px] bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1.5">
+        </div>
+
         <!-- Totals calculation -->
-        <div class="space-y-1.5 text-xs text-stone-600">
+        <div class="space-y-1 text-xs text-stone-600">
           <div class="flex justify-between">
             <span>Tạm tính:</span>
             <span id="lblSubtotal" class="font-bold text-stone-800">0đ</span>
@@ -214,7 +227,7 @@
             <span>Chiết khấu / Giảm giá:</span>
             <span id="lblDiscount" class="font-bold text-emerald-600">0đ</span>
           </div>
-          <div class="flex justify-between text-base font-extrabold text-stone-900 pt-2 border-t border-stone-200">
+          <div class="flex justify-between text-base font-extrabold text-stone-900 pt-1.5 border-t border-stone-200">
             <span>TỔNG THANH TOÁN:</span>
             <span id="lblTotal" class="text-amber-600 text-xl font-extrabold">0đ</span>
           </div>
@@ -407,9 +420,18 @@
 
           <div class="py-2.5 border-b border-dashed border-stone-300 space-y-1 text-xs">
             <div class="flex justify-between text-stone-600"><span>Tạm tính:</span><span id="receiptSubtotal">--</span></div>
-            <div class="flex justify-between text-stone-600"><span>Giảm giá:</span><span>0đ</span></div>
+            <div class="flex justify-between text-stone-600"><span>Giảm giá:</span><span id="receiptDiscount">0đ</span></div>
             <div class="flex justify-between text-sm font-extrabold text-stone-900 pt-1 border-t border-stone-200">
               <span>TỔNG TIỀN:</span><span id="receiptTotal" class="text-amber-700">--</span>
+            </div>
+            <div id="receiptCashRow" class="hidden flex justify-between text-stone-600 pt-1">
+              <span>Tiền khách đưa:</span><span id="receiptCashReceived">--</span>
+            </div>
+            <div id="receiptChangeRow" class="hidden flex justify-between font-bold text-stone-800">
+              <span>Tiền thối lại:</span><span id="receiptChangeAmount">--</span>
+            </div>
+            <div id="receiptNoteRow" class="hidden text-[10px] text-stone-500 italic pt-1">
+              Ghi chú: <span id="receiptOrderNote"></span>
             </div>
           </div>
 
@@ -528,6 +550,8 @@
 
     // Init Application
     async function init() {
+      restoreCartDraft();
+      setupNetworkListeners();
       try { await loadShift(); } catch (e) { console.error('Shift init error:', e); }
       try { await loadCategories(); } catch (e) { console.error('Categories init error:', e); }
       try { await loadProducts(); } catch (e) { console.error('Products init error:', e); }
@@ -535,10 +559,72 @@
       initKdsSocket();
     }
 
-    // WebSockets connection to /kds namespace
+    function setupNetworkListeners() {
+      const updateNetUI = () => {
+        let banner = document.getElementById('posOfflineBanner');
+        if (!navigator.onLine) {
+          if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'posOfflineBanner';
+            banner.className = 'fixed top-0 left-0 right-0 z-[100] bg-rose-600 text-white text-xs font-bold py-2 px-4 text-center shadow-lg';
+            banner.innerHTML = '<i class="fa-solid fa-wifi-slash mr-1.5"></i> Mất kết nối mạng! Giỏ hàng đã được lưu tạm cục bộ (Offline Draft). Vui lòng đợi có mạng để thanh toán.';
+            document.body.appendChild(banner);
+          }
+        } else if (banner) {
+          banner.remove();
+        }
+      };
+      window.addEventListener('online', updateNetUI);
+      window.addEventListener('offline', updateNetUI);
+      updateNetUI();
+    }
+
+    function saveCartDraft() {
+      try {
+        localStorage.setItem('pos_cart_draft', JSON.stringify({
+          cart,
+          orderType,
+          selectedTable,
+          orderNote: document.getElementById('orderNoteInput')?.value || '',
+          discountType: document.getElementById('discountType')?.value || 'AMOUNT',
+          discountVal: document.getElementById('discountInput')?.value || '0',
+          discountNote: document.getElementById('discountNoteInput')?.value || ''
+        }));
+      } catch (e) {}
+    }
+
+    function restoreCartDraft() {
+      try {
+        const raw = localStorage.getItem('pos_cart_draft');
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        if (Array.isArray(draft.cart) && draft.cart.length > 0) {
+          cart = draft.cart;
+          if (draft.orderType) orderType = draft.orderType;
+          if (draft.selectedTable) selectedTable = draft.selectedTable;
+          if (document.getElementById('orderNoteInput') && draft.orderNote) {
+            document.getElementById('orderNoteInput').value = draft.orderNote;
+          }
+          if (document.getElementById('discountType') && draft.discountType) {
+            document.getElementById('discountType').value = draft.discountType;
+          }
+          if (document.getElementById('discountInput') && draft.discountVal) {
+            document.getElementById('discountInput').value = draft.discountVal;
+          }
+          if (document.getElementById('discountNoteInput') && draft.discountNote) {
+            document.getElementById('discountNoteInput').value = draft.discountNote;
+          }
+          renderCart();
+        }
+      } catch (e) {}
+    }
+
+    // WebSockets connection to /kds namespace with JWT auth
     function initKdsSocket() {
       try {
-        socket = io('/kds');
+        socket = io('/kds', {
+          auth: { token: token || '' }
+        });
         socket.on('connect', () => {
           console.log('[KDS Socket] POS đã kết nối tới /kds:', socket.id);
         });
@@ -934,6 +1020,14 @@
             <i class="fa-solid fa-arrow-right-arrow-left text-xs text-sky-500"></i>
           </button>
 
+          <button onclick="openSplitTableOrderModal('${table.id}')" class="w-full py-3 px-4 rounded-2xl bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 font-bold transition flex items-center justify-between">
+            <span class="flex items-center gap-2.5">
+              <i class="fa-solid fa-scissors text-sm text-violet-600"></i>
+              <span>Tách đơn / Tách hóa đơn (Split Bill)</span>
+            </span>
+            <i class="fa-solid fa-chevron-right text-xs text-violet-500"></i>
+          </button>
+
           <button onclick="setTableReservation('${table.id}', 'EMPTY')" class="w-full py-3 px-4 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold transition flex items-center justify-between">
             <span class="flex items-center gap-2.5">
               <i class="fa-solid fa-broom text-sm text-stone-500"></i>
@@ -1313,7 +1407,37 @@
 
     function clearCart() {
       cart = [];
+      if (document.getElementById('discountInput')) document.getElementById('discountInput').value = '0';
+      if (document.getElementById('discountNoteInput')) document.getElementById('discountNoteInput').value = '';
+      if (document.getElementById('orderNoteInput')) document.getElementById('orderNoteInput').value = '';
+      localStorage.removeItem('pos_cart_draft');
       renderCart();
+    }
+
+    async function editCartItemNote(index) {
+      const item = cart[index];
+      if (!item) return;
+      const { value: noteText, isConfirmed } = await Swal.fire({
+        title: `Ghi chú: ${item.name}`,
+        input: 'text',
+        inputValue: item.note || '',
+        inputPlaceholder: 'VD: Ít đá, không đường, mang lên trước...',
+        showCancelButton: true,
+        confirmButtonColor: '#d97706',
+        confirmButtonText: 'Lưu ghi chú',
+        cancelButtonText: 'Hủy'
+      });
+      if (isConfirmed) {
+        cart[index].note = (noteText || '').trim() || null;
+        renderCart();
+      }
+    }
+
+    function getCartDiscount(subtotal) {
+      const type = document.getElementById('discountType')?.value || 'AMOUNT';
+      const val = Math.max(0, Number(document.getElementById('discountInput')?.value || 0));
+      let discount = type === 'PERCENT' ? Math.round((subtotal * Math.min(val, 100)) / 100) : val;
+      return Math.min(discount, subtotal);
     }
 
     // Keep a reference to emptyState HTML so we can restore after innerHTML clear
@@ -1338,10 +1462,12 @@
       if (cart.length === 0) {
         list.innerHTML = _cartEmptyStateHtml;
         document.getElementById('lblSubtotal').textContent = '0đ';
+        document.getElementById('lblDiscount').textContent = '0đ';
         document.getElementById('lblTotal').textContent = '0đ';
         btnCash.disabled = true;
         btnQr.disabled = true;
         if (btnCard) btnCard.disabled = true;
+        saveCartDraft();
         return;
       }
 
@@ -1357,10 +1483,14 @@
 
         return `
           <div class="bg-stone-50 rounded-2xl p-3 border border-stone-200/80 flex items-center justify-between gap-2 text-xs">
-            <div class="flex-1">
+            <div class="flex-1 min-w-0">
               <h5 class="font-bold text-stone-800 line-clamp-1">${item.name}</h5>
               ${item.modifierText ? `<p class="text-[10px] text-amber-700 font-medium line-clamp-1 mt-0.5">${item.modifierText}</p>` : ''}
-              <p class="text-stone-400 font-semibold text-[11px] mt-0.5">${itemPrice.toLocaleString()}đ</p>
+              ${item.note ? `<p class="text-[10px] text-sky-700 italic line-clamp-1 mt-0.5"><i class="fa-regular fa-note-sticky mr-1"></i>${item.note}</p>` : ''}
+              <div class="flex items-center gap-2 mt-0.5">
+                <p class="text-stone-400 font-semibold text-[11px]">${itemPrice.toLocaleString()}đ</p>
+                <button onclick="editCartItemNote(${idx})" class="text-[10px] text-amber-600 hover:underline font-semibold">+ Ghi chú</button>
+              </div>
             </div>
             <!-- Qty Stepper -->
             <div class="flex items-center gap-1.5 bg-white border border-stone-200 rounded-xl p-1">
@@ -1377,15 +1507,20 @@
         `;
       }).join('');
 
+      const discount = getCartDiscount(subtotal);
+      const total = Math.max(0, subtotal - discount);
+
       document.getElementById('lblSubtotal').textContent = `${subtotal.toLocaleString()}đ`;
-      document.getElementById('lblTotal').textContent = `${subtotal.toLocaleString()}đ`;
+      document.getElementById('lblDiscount').textContent = discount > 0 ? `-${discount.toLocaleString()}đ` : '0đ';
+      document.getElementById('lblTotal').textContent = `${total.toLocaleString()}đ`;
       btnCash.disabled = false;
       btnQr.disabled = false;
       if (btnCard) btnCard.disabled = false;
+      saveCartDraft();
     }
 
     // 5. Checkout & SePay QR Flow (POS-04)
-    async function createOrderApi(paymentMethod = null) {
+    async function createOrderApi(paymentMethod = null, cashReceived = null) {
       if (!currentShift) {
         throw new Error('Vui lòng mở ca làm việc trước khi tạo đơn hàng');
       }
@@ -1412,14 +1547,24 @@
         }
       }
 
+      const subtotal = cart.reduce((s, it) => s + (it.unitPrice || it.basePrice) * it.quantity, 0);
+      const discountAmount = getCartDiscount(subtotal);
+      const discountNote = document.getElementById('discountNoteInput')?.value?.trim() || undefined;
+      const orderNote = document.getElementById('orderNoteInput')?.value?.trim() || undefined;
+
       const payload = {
         shiftId: currentShift.id,
         tableId: (orderType === 'DINE_IN' && selectedTable) ? selectedTable.id : undefined,
         orderType: orderType,
         paymentMethod: paymentMethod,
+        discountAmount: discountAmount > 0 ? discountAmount : undefined,
+        discountNote,
+        cashReceived: cashReceived != null ? cashReceived : undefined,
+        note: orderNote,
         items: cart.map(item => ({
           productId: item.productId,
           quantity: item.quantity,
+          note: item.note || undefined,
           modifiers: item.modifiers || []
         }))
       };
@@ -1465,13 +1610,67 @@
       }
     }
 
-    // Cash Payment
+    // Cash Payment with Cash Received & Change Calculator
     async function handlePayCash() {
       if (isSubmittingOrder || cart.length === 0) return;
+
+      const subtotal = cart.reduce((s, it) => s + (it.unitPrice || it.basePrice) * it.quantity, 0);
+      const totalDue = Math.max(0, subtotal - getCartDiscount(subtotal));
+
+      const { value: cashReceived, isConfirmed } = await Swal.fire({
+        title: 'Thanh toán Tiền mặt',
+        html: `
+          <div class="text-left space-y-3 text-sm">
+            <div class="flex justify-between p-3 rounded-xl bg-stone-100">
+              <span class="text-stone-600 font-semibold">Khách cần trả:</span>
+              <span class="font-extrabold text-amber-700 text-base">${totalDue.toLocaleString()}đ</span>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-stone-600 mb-1">Tiền khách đưa (VNĐ):</label>
+              <input id="swalCashInput" type="number" min="${totalDue}" value="${totalDue}" class="w-full px-3 py-2.5 rounded-xl border border-stone-300 font-extrabold text-lg text-right text-stone-900">
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              ${[totalDue, 50000, 100000, 200000, 500000].slice(0, 4).map(v => `
+                <button type="button" onclick="document.getElementById('swalCashInput').value=${v}; document.getElementById('swalCashInput').dispatchEvent(new Event('input'))" class="py-1.5 px-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs border border-amber-200">${v === totalDue ? 'Đủ' : (v / 1000) + 'k'}</button>
+              `).join('')}
+            </div>
+            <div class="flex justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <span class="text-emerald-800 font-semibold">Tiền thối lại:</span>
+              <span id="swalChangeLbl" class="font-extrabold text-emerald-700 text-base">0đ</span>
+            </div>
+          </div>
+        `,
+        didOpen: () => {
+          const inp = document.getElementById('swalCashInput');
+          const lbl = document.getElementById('swalChangeLbl');
+          const updateChange = () => {
+            const val = Number(inp.value || 0);
+            const ch = val - totalDue;
+            lbl.textContent = ch >= 0 ? `${ch.toLocaleString()}đ` : `Thiếu ${Math.abs(ch).toLocaleString()}đ`;
+          };
+          inp.addEventListener('input', updateChange);
+          updateChange();
+        },
+        showCancelButton: true,
+        confirmButtonColor: '#d97706',
+        confirmButtonText: 'Xác nhận thu tiền',
+        cancelButtonText: 'Hủy',
+        preConfirm: () => {
+          const val = Number(document.getElementById('swalCashInput').value || 0);
+          if (val < totalDue) {
+            Swal.showValidationMessage('Tiền khách đưa phải lớn hơn hoặc bằng tổng tiền!');
+            return false;
+          }
+          return val;
+        }
+      });
+
+      if (!isConfirmed) return;
+
       isSubmittingOrder = true;
       setCheckoutButtonsLocked(true, 'btnPayCash');
       try {
-        const orderData = await createOrderApi('CASH');
+        const orderData = await createOrderApi('CASH', cashReceived);
         if (!orderData) return;
         const order = orderData.order || orderData;
         lastCompletedOrder = order;
@@ -1479,12 +1678,14 @@
         // Confetti celebration
         confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
 
+        const changeAmt = order.changeAmount != null ? Number(order.changeAmount) : (cashReceived - Number(order.totalAmount));
         const result = await Swal.fire({
           icon: 'success',
           title: 'Thanh toán thành công!',
           html: `
-            <p>Đơn hàng <b>#${order.id.slice(0, 8)}</b> đã được thanh toán Tiền mặt (${Number(order.totalAmount).toLocaleString()}đ).</p>
-            <p class="text-xs text-stone-500 mt-2">Kho nguyên liệu BOM đã trừ tự động & KDS đã nhận đơn.</p>
+            <p>Đơn hàng <b>#${order.id.slice(0, 8)}</b> đã thanh toán Tiền mặt (<b>${Number(order.totalAmount).toLocaleString()}đ</b>).</p>
+            <p class="text-xs text-emerald-700 font-bold mt-1">Khách đưa: ${Number(cashReceived).toLocaleString()}đ • Tiền thối: ${changeAmt.toLocaleString()}đ</p>
+            <p class="text-xs text-stone-500 mt-2">Đã đẩy sự kiện trừ kho & KDS qua Kafka.</p>
           `,
           showCancelButton: true,
           confirmButtonColor: '#d97706',
@@ -1752,12 +1953,102 @@
       }).join('');
 
       const subtotal = Number(order.subtotal || order.totalAmount || 0);
-      const total = Number(order.totalAmount || subtotal);
+      const discount = Number(order.discountAmount || 0);
+      const total = Number(order.totalAmount != null ? order.totalAmount : (subtotal - discount));
 
       document.getElementById('receiptSubtotal').textContent = `${subtotal.toLocaleString()}đ`;
+      document.getElementById('receiptDiscount').textContent = discount > 0 ? `-${discount.toLocaleString()}đ` : '0đ';
       document.getElementById('receiptTotal').textContent = `${total.toLocaleString()}đ`;
 
+      const cashRow = document.getElementById('receiptCashRow');
+      const changeRow = document.getElementById('receiptChangeRow');
+      if (order.cashReceived != null) {
+        cashRow.classList.remove('hidden');
+        changeRow.classList.remove('hidden');
+        document.getElementById('receiptCashReceived').textContent = `${Number(order.cashReceived).toLocaleString()}đ`;
+        const changeAmt = order.changeAmount != null ? Number(order.changeAmount) : (Number(order.cashReceived) - total);
+        document.getElementById('receiptChangeAmount').textContent = `${changeAmt.toLocaleString()}đ`;
+      } else {
+        cashRow.classList.add('hidden');
+        changeRow.classList.add('hidden');
+      }
+
+      const noteRow = document.getElementById('receiptNoteRow');
+      if (order.note) {
+        noteRow.classList.remove('hidden');
+        document.getElementById('receiptOrderNote').textContent = order.note;
+      } else {
+        noteRow.classList.add('hidden');
+      }
+
       document.getElementById('receiptModal').classList.remove('hidden');
+    }
+
+    // Split Bill Modal for OCCUPIED table
+    async function openSplitTableOrderModal(tableId) {
+      closeTableActionModal();
+      try {
+        const res = await fetch('/api/v1/orders?status=PENDING&limit=50', { headers: authHeaders() });
+        const json = await res.json();
+        const allPending = json.data || json || [];
+        const table = tables.find(t => t.id === tableId);
+        const tableOrders = allPending.filter(o => table && o.tableNumber === table.tableNumber && (o.items || []).length > 1);
+
+        if (tableOrders.length === 0) {
+          return Swal.fire({ icon: 'info', title: 'Không có đơn phù hợp', text: 'Bàn này chưa có đơn PENDING nào có từ 2 món trở lên để tách.' });
+        }
+
+        const targetOrder = tableOrders[0];
+        const { value: selectedIds, isConfirmed } = await Swal.fire({
+          title: `Tách đơn #${targetOrder.id.slice(0, 8)} (Bàn ${table.tableNumber})`,
+          html: `
+            <div class="text-left space-y-2 max-h-60 overflow-y-auto">
+              <p class="text-xs text-stone-500 mb-2">Chọn các món muốn tách sang hóa đơn mới:</p>
+              ${targetOrder.items.map(it => `
+                <label class="flex items-center justify-between p-2.5 rounded-xl bg-stone-50 border border-stone-200 cursor-pointer">
+                  <span class="flex items-center gap-2 text-xs font-bold text-stone-800">
+                    <input type="checkbox" class="split-item-cb w-4 h-4 accent-amber-600" value="${it.id}">
+                    <span>${it.quantity}x ${it.productName}</span>
+                  </span>
+                  <span class="text-xs font-bold text-amber-700">${Number(it.totalPrice).toLocaleString()}đ</span>
+                </label>
+              `).join('')}
+            </div>
+          `,
+          showCancelButton: true,
+          confirmButtonColor: '#d97706',
+          confirmButtonText: 'Tách đơn ngay',
+          cancelButtonText: 'Hủy',
+          preConfirm: () => {
+            const checked = Array.from(document.querySelectorAll('.split-item-cb:checked')).map(el => el.value);
+            if (checked.length === 0 || checked.length >= targetOrder.items.length) {
+              Swal.showValidationMessage('Vui lòng chọn ít nhất 1 món và giữ lại ít nhất 1 món ở đơn gốc!');
+              return false;
+            }
+            return checked;
+          }
+        });
+
+        if (!isConfirmed || !selectedIds) return;
+
+        const splitRes = await fetch(`/api/v1/orders/${targetOrder.id}/split`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ itemIds: selectedIds })
+        });
+        const splitJson = await splitRes.json();
+        if (!splitRes.ok) throw new Error(splitJson.message || 'Tách đơn thất bại');
+
+        const data = splitJson.data || splitJson;
+        Swal.fire({
+          icon: 'success',
+          title: 'Tách đơn thành công!',
+          text: `Đã tách ${data.movedItemCount} món sang đơn mới #${data.newOrderId.slice(0, 8)} (${Number(data.newOrderTotal).toLocaleString()}đ).`
+        });
+        await loadAreasAndTables();
+      } catch (err) {
+        Swal.fire({ icon: 'error', title: 'Lỗi tách đơn', text: err.message });
+      }
     }
 
     function closeReceiptModal() {

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './common/prisma/prisma.module.js';
+import { KafkaModule } from './common/kafka/kafka.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ShiftsModule } from './modules/shifts/shifts.module.js';
 import { ProductsModule } from './modules/products/products.module.js';
@@ -18,6 +19,7 @@ import { PaymentsModule } from './modules/payments/payments.module.js';
       envFilePath: '.env',
     }),
     PrismaModule,
+    KafkaModule,
     AuthModule,
     ShiftsModule,
     ProductsModule,

@@ -4,6 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
+import { KafkaService } from '../../common/kafka/kafka.service.js';
+import { TOPIC_PAYMENT_COMPLETED } from '../payments/payment-events.consumer.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { KdsGateway } from '../kds/kds.gateway.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
@@ -40,6 +42,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly inventoryService: InventoryService,
     private readonly kdsGateway: KdsGateway,
+    private readonly kafkaService: KafkaService,
   ) {}
 
   private buildOrderFingerprint(cashierId: string, dto: CreateOrderDto): string {
@@ -222,7 +225,9 @@ export class OrdersService {
         });
       }
 
-      const totalAmount = subtotal;
+      const discountAmount = dto.discountAmount ?? 0;
+      const totalAmount = subtotal - discountAmount;
+      const changeAmount = dto.cashReceived != null ? dto.cashReceived - totalAmount : null;
       const initialStatus = dto.paymentMethod ? OrderStatus.PAID : OrderStatus.PENDING;
 
       // 1.4. Lưu Order + OrderItems + OrderItemModifiers
@@ -235,15 +240,22 @@ export class OrdersService {
         paymentMethod: dto.paymentMethod ?? null,
         subtotal: subtotal.toFixed(2),
         totalAmount: totalAmount.toFixed(2),
+        discountAmount: discountAmount.toFixed(2),
+        discountNote: dto.discountNote ?? null,
+        cashReceived: dto.cashReceived != null ? dto.cashReceived.toFixed(2) : null,
+        changeAmount: changeAmount != null ? changeAmount.toFixed(2) : null,
+        note: dto.note ?? null,
       });
 
       for (const item of calculatedItems) {
+        const itemNote = dto.items.find((i) => i.productId === item.productId)?.note ?? null;
         const orderItem = await tx.orm.public.OrderItem.create({
           orderId: order.id,
           productId: item.productId,
           quantity: item.quantity,
           unitPrice: item.unitPrice.toFixed(2),
           totalPrice: item.totalPrice.toFixed(2),
+          note: itemNote,
         });
 
         for (const mod of item.modifiers) {
@@ -255,21 +267,18 @@ export class OrdersService {
         }
       }
 
-      // 1.5. Nếu thanh toán ngay: Tự động trừ kho nguyên liệu BOM (INV-03)
-      // Nếu bất kỳ nguyên liệu nào hết hàng / âm kho -> Ném lỗi và ROLLBACK 100%!
-      if (initialStatus === OrderStatus.PAID) {
-        await this.inventoryService.deductInventoryForOrder(order.id, tx);
-      }
-
+      // 1.5. Nếu thanh toán ngay: sẽ đẩy sự kiện sang Kafka sau khi commit để không làm chậm POS!
       return {
         order,
         items: calculatedItems,
         subtotal,
         totalAmount,
+        discountAmount,
+        changeAmount,
       };
     });
 
-    const { order, items, subtotal, totalAmount } = transactionResult;
+    const { order, items, subtotal, totalAmount, discountAmount, changeAmount } = transactionResult;
 
     // 2. Tích hợp WebSockets KDS (POS-02): Bắn sự kiện real-time xuống màn hình bếp/bar
     const kdsPayload: KdsOrderEvent = {
@@ -280,6 +289,7 @@ export class OrdersService {
       areaName: tableInfo ? (tableInfo as { areaName: string }).areaName : null,
       status: order.status,
       totalAmount,
+      note: order.note ?? null,
       createdAt: order.createdAt.toISOString(),
       items: items.map((item) => {
         const nameLower = item.productName.toLowerCase();
@@ -293,10 +303,13 @@ export class OrdersService {
           station = 'HOT_BAR';
         }
 
+        const itemNote = dto.items.find((i) => i.productId === item.productId)?.note ?? null;
+
         return {
           productId: item.productId,
           productName: item.productName,
           quantity: item.quantity,
+          note: itemNote,
           modifiers: item.modifiers.map((m) => ({
             name: m.valueName,
             priceAdjustment: m.priceAdjustment,
@@ -308,6 +321,16 @@ export class OrdersService {
 
     this.kdsGateway.emitOrderCreated(kdsPayload);
 
+    if (order.status === OrderStatus.PAID && order.paymentMethod) {
+      await this.kafkaService.publish(TOPIC_PAYMENT_COMPLETED, order.id, {
+        orderId: order.id,
+        status: order.status,
+        paymentMethod: order.paymentMethod,
+        paidAt: order.createdAt.toISOString(),
+        source: 'POS_CREATE',
+      });
+    }
+
     return {
       message: 'Tạo đơn hàng thành công và đã thông báo tới màn hình pha chế KDS',
       order: {
@@ -318,7 +341,11 @@ export class OrdersService {
         status: order.status,
         paymentMethod: order.paymentMethod,
         subtotal,
+        discountAmount,
         totalAmount,
+        cashReceived: order.cashReceived ? Number(order.cashReceived) : null,
+        changeAmount,
+        note: order.note ?? null,
         createdAt: order.createdAt,
         items,
       },
@@ -347,17 +374,19 @@ export class OrdersService {
         );
       }
 
+      const totalAmount = Number(order.totalAmount);
+      const changeAmount =
+        dto.cashReceived != null ? dto.cashReceived - totalAmount : null;
+
       await tx.orm.public.Order
         .where({ id: orderId })
         .update({
           status: OrderStatus.PAID,
           paymentMethod: dto.paymentMethod,
+          cashReceived: dto.cashReceived != null ? dto.cashReceived.toFixed(2) : null,
+          changeAmount: changeAmount != null ? changeAmount.toFixed(2) : null,
           updatedAt: new Date(),
         });
-
-      // Tự động trừ kho nguyên liệu theo định mức BOM (INV-03)
-      // Nếu thiếu nguyên liệu -> Throw exception -> Rollback toàn bộ giao dịch thanh toán!
-      await this.inventoryService.deductInventoryForOrder(order.id, tx);
 
       // Giải phóng bàn nếu không còn đơn PENDING nào khác của bàn đó
       if (order.tableId) {
@@ -373,19 +402,22 @@ export class OrdersService {
       }
 
       return {
-        message: 'Thanh toán đơn hàng thành công và đã tự động khấu trừ tồn kho nguyên liệu',
+        message: 'Thanh toán đơn hàng thành công (đang xử lý trừ kho & KDS qua Kafka)',
         orderId,
         paymentMethod: dto.paymentMethod,
+        cashReceived: dto.cashReceived ?? null,
+        changeAmount,
         status: OrderStatus.PAID,
         paidAt: new Date(),
       };
     });
 
-    this.kdsGateway.emitOrderPaid({
+    await this.kafkaService.publish(TOPIC_PAYMENT_COMPLETED, result.orderId, {
       orderId: result.orderId,
       status: result.status,
       paymentMethod: result.paymentMethod,
       paidAt: result.paidAt.toISOString(),
+      source: 'POS_PAY',
     });
 
     return result;
@@ -460,7 +492,12 @@ export class OrdersService {
       status: order.status,
       paymentMethod: order.paymentMethod,
       subtotal: Number(order.subtotal),
+      discountAmount: Number(order.discountAmount ?? 0),
+      discountNote: order.discountNote ?? null,
       totalAmount: Number(order.totalAmount),
+      cashReceived: order.cashReceived != null ? Number(order.cashReceived) : null,
+      changeAmount: order.changeAmount != null ? Number(order.changeAmount) : null,
+      note: order.note ?? null,
       createdAt: order.createdAt,
       cashier: {
         id: order.cashier.id,
@@ -472,6 +509,7 @@ export class OrdersService {
         quantity: item.quantity,
         unitPrice: Number(item.unitPrice),
         totalPrice: Number(item.totalPrice),
+        note: item.note ?? null,
         modifiers: item.modifiers.map((m) => ({
           name: m.optionValue.valueName,
           priceAdjustment: Number(m.priceAdjustment),
@@ -511,7 +549,12 @@ export class OrdersService {
       status: o.status,
       paymentMethod: o.paymentMethod,
       subtotal: Number(o.subtotal),
+      discountAmount: Number(o.discountAmount ?? 0),
+      discountNote: o.discountNote ?? null,
       totalAmount: Number(o.totalAmount),
+      cashReceived: o.cashReceived != null ? Number(o.cashReceived) : null,
+      changeAmount: o.changeAmount != null ? Number(o.changeAmount) : null,
+      note: o.note ?? null,
       itemCount: o.items.reduce((acc, item) => acc + item.quantity, 0),
       createdAt: o.createdAt,
       updatedAt: o.updatedAt,
@@ -522,6 +565,7 @@ export class OrdersService {
         quantity: item.quantity,
         unitPrice: Number(item.unitPrice),
         totalPrice: Number(item.totalPrice),
+        note: item.note ?? null,
         modifiers: (item.modifiers ?? []).map((m) => ({
           valueName: m.optionValue ? m.optionValue.valueName : '',
         })),
@@ -530,14 +574,100 @@ export class OrdersService {
   }
 
   /**
-   * Tổng hợp báo cáo doanh thu & phân tích dữ liệu bán hàng cho HQ Dashboard
+   * Tách đơn hàng (Split Bill): chuyển một số món sang đơn hàng mới trên cùng bàn & ca làm việc
    */
-  async getOrderAnalytics() {
+  async splitOrder(orderId: string, itemIds: string[]) {
+    if (!itemIds || itemIds.length === 0) {
+      throw new BadRequestException('Vui lòng chọn ít nhất 1 món để tách đơn');
+    }
+
+    return this.prisma.transaction(async (tx) => {
+      const order = await tx.orm.public.Order
+        .where({ id: orderId })
+        .include('items')
+        .first();
+
+      if (!order) {
+        throw new NotFoundException('Không tìm thấy đơn hàng gốc');
+      }
+
+      if (order.status !== OrderStatus.PENDING) {
+        throw new BadRequestException('Chỉ có thể tách đơn hàng đang ở trạng thái PENDING');
+      }
+
+      const moveSet = new Set(itemIds);
+      const itemsToMove = order.items.filter((it) => moveSet.has(it.id));
+      const remainingItems = order.items.filter((it) => !moveSet.has(it.id));
+
+      if (itemsToMove.length === 0) {
+        throw new BadRequestException('Không tìm thấy các món cần tách trong đơn hàng');
+      }
+
+      if (remainingItems.length === 0) {
+        throw new BadRequestException('Không thể tách toàn bộ món; đơn gốc phải còn ít nhất 1 món');
+      }
+
+      const newSubtotal = itemsToMove.reduce((sum, it) => sum + Number(it.totalPrice), 0);
+      const remainSubtotal = remainingItems.reduce((sum, it) => sum + Number(it.totalPrice), 0);
+      const remainDiscount = Math.min(Number(order.discountAmount ?? 0), remainSubtotal);
+      const remainTotal = remainSubtotal - remainDiscount;
+
+      const newOrder = await tx.orm.public.Order.create({
+        cashierId: order.cashierId,
+        shiftId: order.shiftId,
+        tableId: order.tableId ?? null,
+        orderType: order.orderType,
+        status: OrderStatus.PENDING,
+        subtotal: newSubtotal.toFixed(2),
+        discountAmount: '0.00',
+        totalAmount: newSubtotal.toFixed(2),
+        note: order.note ? `Tách từ #${order.id.slice(0, 8)} - ${order.note}` : `Tách từ #${order.id.slice(0, 8)}`,
+      });
+
+      for (const it of itemsToMove) {
+        await tx.orm.public.OrderItem
+          .where({ id: it.id })
+          .update({ orderId: newOrder.id });
+      }
+
+      await tx.orm.public.Order
+        .where({ id: order.id })
+        .update({
+          subtotal: remainSubtotal.toFixed(2),
+          discountAmount: remainDiscount.toFixed(2),
+          totalAmount: remainTotal.toFixed(2),
+          updatedAt: new Date(),
+        });
+
+      return {
+        message: 'Tách đơn hàng thành công',
+        originalOrderId: order.id,
+        originalOrderTotal: remainTotal,
+        newOrderId: newOrder.id,
+        newOrderTotal: newSubtotal,
+        movedItemCount: itemsToMove.length,
+      };
+    });
+  }
+
+  /**
+   * Tổng hợp báo cáo doanh thu & phân tích dữ liệu bán hàng cho HQ Dashboard (hỗ trợ lọc theo ngày, không giới hạn 200 đơn)
+   */
+  async getOrderAnalytics(fromDate?: string, toDate?: string) {
     const allOrders = await this.prisma.orm.public.Order
       .include('items', (items) => items.include('product'))
       .orderBy((o) => o.createdAt.desc())
-      .limit(200)
       .all();
+
+    const fromMs = fromDate ? new Date(fromDate).getTime() : null;
+    const toMs = toDate ? new Date(toDate).getTime() + 86400000 - 1 : null;
+
+    const filteredOrders = allOrders.filter((o) => {
+      const createdMs = new Date(o.createdAt).getTime();
+      if (fromMs && !Number.isNaN(fromMs) && createdMs < fromMs) return false;
+      if (toMs && !Number.isNaN(toMs) && createdMs > toMs) return false;
+      return true;
+    });
 
     let totalRevenue = 0;
     let cashRevenue = 0;
@@ -549,7 +679,7 @@ export class OrdersService {
 
     const productSalesMap = new Map<string, { name: string; quantity: number; revenue: number }>();
 
-    for (const order of allOrders) {
+    for (const order of filteredOrders) {
       const amount = Number(order.totalAmount);
 
       if (order.status === 'PAID' || order.status === 'COMPLETED' || order.status === 'PROCESSING') {
@@ -594,7 +724,7 @@ export class OrdersService {
       cashRevenue,
       qrRevenue,
       cardRevenue,
-      totalOrders: allOrders.length,
+      totalOrders: filteredOrders.length,
       paidOrdersCount,
       pendingOrdersCount,
       cancelledOrdersCount,

@@ -102,6 +102,7 @@ model Product {
   categoryId Uuid            @map("category_id")
   name       String
   basePrice  Numeric(10, 2)  @map("base_price")
+  imageUrl   String?         @map("image_url")
   isActive   Boolean         @default(true) @map("is_active")
 
   category   Category        @relation(fields: [categoryId], references: [id])
@@ -186,17 +187,22 @@ model Shift {
 // 6. ORDER & POS (GIAO DỊCH BÁN HÀNG)
 // ==========================================
 model Order {
-  id            Uuid           @id @onCreate(uuid())
-  cashierId     Uuid           @map("cashier_id")
-  shiftId       Uuid           @map("shift_id")
-  tableId       Uuid?          @map("table_id")
-  orderType     OrderType      @default(DINE_IN) @map("order_type")
-  status        OrderStatus    @default(PENDING)
-  paymentMethod PaymentMethod? @map("payment_method")
-  subtotal      Numeric(10, 2)
-  totalAmount   Numeric(10, 2) @map("total_amount")
-  createdAt     DateTime       @default(now()) @map("created_at")
-  updatedAt     DateTime       @onCreate(now()) @onUpdate(now()) @map("updated_at")
+  id             Uuid           @id @onCreate(uuid())
+  cashierId      Uuid           @map("cashier_id")
+  shiftId        Uuid           @map("shift_id")
+  tableId        Uuid?          @map("table_id")
+  orderType      OrderType      @default(DINE_IN) @map("order_type")
+  status         OrderStatus    @default(PENDING)
+  paymentMethod  PaymentMethod? @map("payment_method")
+  subtotal       Numeric(10, 2)
+  discountAmount Numeric(10, 2) @default(0) @map("discount_amount")
+  discountNote   String?        @map("discount_note")
+  totalAmount    Numeric(10, 2) @map("total_amount")
+  cashReceived   Numeric(10, 2)? @map("cash_received")
+  changeAmount   Numeric(10, 2)? @map("change_amount")
+  note           String?
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
   cashier       User           @relation(fields: [cashierId], references: [id])
   shift         Shift          @relation(fields: [shiftId], references: [id])
@@ -213,6 +219,7 @@ model OrderItem {
   quantity   Int
   unitPrice  Numeric(10, 2)      @map("unit_price")
   totalPrice Numeric(10, 2)      @map("total_price")
+  note       String?
 
   order      Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product    Product             @relation(fields: [productId], references: [id])

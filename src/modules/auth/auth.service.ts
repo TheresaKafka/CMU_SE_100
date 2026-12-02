@@ -169,5 +169,70 @@ export class AuthService {
     };
     return this.jwtService.signAsync(payload);
   }
+
+  // ===============================
+  // QUẢN LÝ NHÂN VIÊN & MÃ PIN (ADMIN)
+  // ===============================
+  async listUsers() {
+    const users = await this.prisma.orm.public.User
+      .include('role')
+      .orderBy((u) => u.createdAt.desc())
+      .all();
+
+    return users.map((u) => ({
+      id: u.id,
+      username: u.username,
+      role: u.role.name,
+      posPin: u.posPin,
+      status: u.status,
+      createdAt: u.createdAt,
+    }));
+  }
+
+  async updateUser(
+    id: string,
+    dto: { roleName?: string; posPin?: string | null; status?: 'ACTIVE' | 'INACTIVE' },
+  ) {
+    const user = await this.prisma.orm.public.User.where({ id }).first();
+    if (!user) {
+      throw new BadRequestException('Không tìm thấy nhân viên');
+    }
+
+    const updates: { roleId?: string; posPin?: string | null; status?: 'ACTIVE' | 'INACTIVE' } = {};
+
+    if (dto.roleName) {
+      let role = await this.prisma.orm.public.Role.where({ name: dto.roleName }).first();
+      if (!role) {
+        role = await this.prisma.orm.public.Role.create({
+          name: dto.roleName,
+          permissions: {},
+        });
+      }
+      updates.roleId = role.id;
+    }
+
+    if (dto.posPin !== undefined) {
+      if (dto.posPin) {
+        const existingPin = await this.prisma.orm.public.User
+          .where({ posPin: dto.posPin })
+          .first();
+        if (existingPin && existingPin.id !== id) {
+          throw new ConflictException('Mã PIN POS này đã được nhân viên khác sử dụng');
+        }
+      }
+      updates.posPin = dto.posPin || null;
+    }
+
+    if (dto.status) {
+      updates.status = dto.status;
+    }
+
+    await this.prisma.orm.public.User.where({ id }).update(updates);
+    return { message: 'Cập nhật thông tin nhân viên thành công', userId: id };
+  }
+
+  async resetUserPin(id: string, posPin: string) {
+    return this.updateUser(id, { posPin });
+  }
 }
 

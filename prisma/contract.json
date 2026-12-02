@@ -759,11 +759,33 @@
           },
           "Order": {
             "fields": {
+              "cashReceived": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
               "cashierId": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/uuid@1",
                   "kind": "scalar"
+                }
+              },
+              "changeAmount": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
                 }
               },
               "createdAt": {
@@ -776,10 +798,35 @@
                   }
                 }
               },
+              "discountAmount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                }
+              },
+              "discountNote": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "note": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -936,14 +983,29 @@
             },
             "storage": {
               "fields": {
+                "cashReceived": {
+                  "column": "cash_received"
+                },
                 "cashierId": {
                   "column": "cashier_id"
+                },
+                "changeAmount": {
+                  "column": "change_amount"
                 },
                 "createdAt": {
                   "column": "created_at"
                 },
+                "discountAmount": {
+                  "column": "discount_amount"
+                },
+                "discountNote": {
+                  "column": "discount_note"
+                },
                 "id": {
                   "column": "id"
+                },
+                "note": {
+                  "column": "note"
                 },
                 "orderType": {
                   "column": "order_type"
@@ -980,6 +1042,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "note": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -1080,6 +1149,9 @@
               "fields": {
                 "id": {
                   "column": "id"
+                },
+                "note": {
+                  "column": "note"
                 },
                 "orderId": {
                   "column": "order_id"
@@ -1216,6 +1288,13 @@
                   "kind": "scalar"
                 }
               },
+              "imageUrl": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "isActive": {
                 "nullable": false,
                 "type": {
@@ -1304,6 +1383,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "imageUrl": {
+                  "column": "image_url"
                 },
                 "isActive": {
                   "column": "is_active"
@@ -2764,6 +2846,11 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
+                "note": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "order_id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -2883,10 +2970,28 @@
                 }
               ],
               "columns": {
+                "cash_received": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
                 "cashier_id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
+                },
+                "change_amount": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
                 },
                 "created_at": {
                   "codecId": "pg/timestamptz-date@1",
@@ -2900,10 +3005,33 @@
                     "precision": 3
                   }
                 },
+                "discount_amount": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0.00"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
+                "discount_note": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
+                },
+                "note": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "order_type": {
                   "codecId": "pg/text@1",
@@ -3240,6 +3368,11 @@
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
+                },
+                "image_url": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "is_active": {
                   "codecId": "pg/bool@1",
@@ -4007,7 +4140,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e2fbb3f08638e4333962f37d55e8f1cc843a7e9051c3fb8c4b4ed6458298632b"
+    "storageHash": "c74486cf74d1b56bc5bbaeb5e1d1ba33616058fd1657598815074c81578c28cc"
   },
   "execution": {
     "executionHash": "e03573b654384ed06dfe8cb781c98db6080e83088cf0b3a347f303b1bb70ad44",

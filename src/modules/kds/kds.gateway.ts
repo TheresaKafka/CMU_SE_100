@@ -12,6 +12,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { KdsOrderEvent } from './interfaces/kds-order-event.interface.js';
 
@@ -29,14 +30,49 @@ export class KdsGateway
 
   private readonly logger = new Logger(KdsGateway.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwtService: JwtService,
+  ) {}
 
   afterInit() {
     this.logger.log('KDS WebSocket Gateway khởi tạo thành công (Namespace: /kds)');
   }
 
-  handleConnection(client: Socket) {
-    this.logger.log(`KDS Màn hình bếp/bar đã kết nối: ${client.id}`);
+  private extractToken(client: Socket): string | null {
+    const authToken = client.handshake.auth?.token;
+    if (typeof authToken === 'string' && authToken.trim()) {
+      return authToken.replace(/^Bearer\s+/i, '').trim();
+    }
+    const headerAuth = client.handshake.headers?.authorization;
+    if (typeof headerAuth === 'string' && headerAuth.trim()) {
+      return headerAuth.replace(/^Bearer\s+/i, '').trim();
+    }
+    return null;
+  }
+
+  async handleConnection(client: Socket) {
+    const token = this.extractToken(client);
+    if (!token) {
+      this.logger.warn(`Từ chối kết nối KDS chưa xác thực: ${client.id}`);
+      client.disconnect(true);
+      return;
+    }
+
+    try {
+      const payload = await this.jwtService.verifyAsync<{
+        sub: string;
+        username: string;
+        roleName: string;
+      }>(token);
+      client.data.user = payload;
+      this.logger.log(
+        `KDS Màn hình bếp/bar đã kết nối: ${client.id} (${payload.username} - ${payload.roleName})`,
+      );
+    } catch {
+      this.logger.warn(`Từ chối kết nối KDS token không hợp lệ: ${client.id}`);
+      client.disconnect(true);
+    }
   }
 
   handleDisconnect(client: Socket) {
@@ -90,8 +126,14 @@ export class KdsGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { orderId: string; status: 'PROCESSING' | 'COMPLETED' },
   ) {
+    const user = client.data.user as { username?: string; roleName?: string } | undefined;
+    const allowedRoles = new Set(['BARISTA', 'CASHIER', 'MANAGER', 'ADMIN']);
+    if (!user?.roleName || !allowedRoles.has(user.roleName.toUpperCase())) {
+      return { success: false, message: 'Bạn không có quyền cập nhật trạng thái KDS' };
+    }
+
     this.logger.log(
-      `KDS ${client.id} yêu cầu đổi trạng thái đơn ${payload.orderId} -> ${payload.status}`,
+      `KDS ${client.id} (${user.username}) yêu cầu đổi trạng thái đơn ${payload.orderId} -> ${payload.status}`,
     );
 
     const order = await this.prisma.orm.public.Order

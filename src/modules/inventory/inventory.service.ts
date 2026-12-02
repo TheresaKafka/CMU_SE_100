@@ -342,4 +342,168 @@ export class InventoryService {
       });
     }
   }
+
+  // ===============================
+  // PHIẾU NHẬP KHO (PURCHASE ORDERS) & LỊCH SỬ BIẾN ĐỘNG
+  // ===============================
+  async getPurchaseOrders() {
+    const pos = await this.prisma.orm.public.PurchaseOrder
+      .include('items', (items) => items.include('ingredient'))
+      .orderBy((po) => po.createdAt.desc())
+      .all();
+
+    return pos.map((po) => ({
+      id: po.id,
+      supplier: po.supplier,
+      totalAmount: Number(po.totalAmount),
+      status: po.status,
+      createdAt: po.createdAt,
+      items: po.items.map((it) => ({
+        id: it.id,
+        ingredientId: it.ingredientId,
+        ingredientName: it.ingredient?.name ?? 'Nguyên liệu',
+        unit: it.ingredient?.unit ?? '',
+        quantity: Number(it.quantity),
+        unitPrice: Number(it.unitPrice),
+        totalPrice: Number(it.totalPrice),
+      })),
+    }));
+  }
+
+  async createPurchaseOrder(dto: {
+    supplier: string;
+    items: Array<{ ingredientId: string; quantity: number; unitPrice: number }>;
+  }) {
+    if (!dto.supplier?.trim()) {
+      throw new BadRequestException('Vui lòng nhập tên nhà cung cấp');
+    }
+    if (!dto.items || dto.items.length === 0) {
+      throw new BadRequestException('Phiếu nhập kho phải có ít nhất 1 nguyên liệu');
+    }
+
+    return this.prisma.transaction(async (tx) => {
+      let totalAmount = 0;
+      const preparedItems: Array<{
+        ingredientId: string;
+        quantity: number;
+        unitPrice: number;
+        totalPrice: number;
+      }> = [];
+
+      for (const item of dto.items) {
+        const ing = await tx.orm.public.Ingredient
+          .where({ id: item.ingredientId })
+          .first();
+        if (!ing) {
+          throw new NotFoundException(`Không tìm thấy nguyên liệu ${item.ingredientId}`);
+        }
+        const total = item.quantity * item.unitPrice;
+        totalAmount += total;
+        preparedItems.push({
+          ingredientId: item.ingredientId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          totalPrice: total,
+        });
+      }
+
+      const po = await tx.orm.public.PurchaseOrder.create({
+        supplier: dto.supplier.trim(),
+        totalAmount: totalAmount.toFixed(2),
+        status: 'DRAFT',
+      });
+
+      for (const item of preparedItems) {
+        await tx.orm.public.PurchaseOrderItem.create({
+          purchaseOrderId: po.id,
+          ingredientId: item.ingredientId,
+          quantity: item.quantity.toFixed(2),
+          unitPrice: item.unitPrice.toFixed(2),
+          totalPrice: item.totalPrice.toFixed(2),
+        });
+      }
+
+      return {
+        message: 'Tạo phiếu nhập kho (DRAFT) thành công',
+        purchaseOrderId: po.id,
+        totalAmount,
+      };
+    });
+  }
+
+  async receivePurchaseOrder(poId: string) {
+    return this.prisma.transaction(async (tx) => {
+      const po = await tx.orm.public.PurchaseOrder
+        .where({ id: poId })
+        .include('items', (items) => items.include('ingredient'))
+        .first();
+
+      if (!po) {
+        throw new NotFoundException('Không tìm thấy phiếu nhập kho');
+      }
+      if (po.status === 'COMPLETED') {
+        throw new BadRequestException('Phiếu nhập kho này đã được nhận hàng trước đó');
+      }
+      if (po.status === 'CANCELLED') {
+        throw new BadRequestException('Phiếu nhập kho này đã bị hủy');
+      }
+
+      for (const item of po.items) {
+        const current = Number(item.ingredient.currentStock);
+        const qty = Number(item.quantity);
+        const newBalance = current + qty;
+
+        await tx.orm.public.Ingredient
+          .where({ id: item.ingredientId })
+          .update({
+            currentStock: newBalance.toFixed(2),
+            costPrice: Number(item.unitPrice).toFixed(2),
+          });
+
+        await tx.orm.public.InventoryLog.create({
+          ingredientId: item.ingredientId,
+          changeAmount: qty.toFixed(2),
+          balanceAfter: newBalance.toFixed(2),
+          type: 'PURCHASE_RECEIPT',
+          referenceId: po.id,
+          reason: `Nhập kho theo phiếu #${po.id.slice(0, 8)} (${po.supplier})`,
+        });
+      }
+
+      await tx.orm.public.PurchaseOrder
+        .where({ id: poId })
+        .update({ status: 'COMPLETED' });
+
+      return {
+        message: 'Đã xác nhận nhập kho và cộng tồn kho nguyên liệu thành công',
+        purchaseOrderId: po.id,
+        status: 'COMPLETED',
+      };
+    });
+  }
+
+  async getInventoryLogs(limit = 50, ingredientId?: string) {
+    let collection = this.prisma.orm.public.InventoryLog
+      .include('ingredient')
+      .orderBy((l) => l.createdAt.desc());
+
+    if (ingredientId) {
+      collection = collection.where({ ingredientId });
+    }
+
+    const logs = await collection.limit(Math.min(Math.max(limit, 1), 200)).all();
+
+    return logs.map((l) => ({
+      id: l.id,
+      ingredientId: l.ingredientId,
+      ingredientName: l.ingredient?.name ?? 'Nguyên liệu',
+      unit: l.ingredient?.unit ?? '',
+      changeAmount: Number(l.changeAmount),
+      balanceAfter: Number(l.balanceAfter),
+      type: l.type,
+      referenceId: l.referenceId,
+      reason: l.reason,
+      createdAt: l.createdAt,
+    }));
+  }
 }

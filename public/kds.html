@@ -556,9 +556,12 @@
       return 'BAR';
     }
 
-    // Connect WebSocket /kds
+    // Connect WebSocket /kds with JWT auth
     function connectSocket() {
-      socket = io('/kds');
+      const token = localStorage.getItem('auth_token');
+      socket = io('/kds', {
+        auth: { token: token || '' }
+      });
       const badge = document.getElementById('socketBadge');
 
       socket.on('connect', () => {
@@ -615,10 +618,12 @@
         tableNumber: eventData.tableNumber || null,
         areaName: eventData.areaName || null,
         status: eventData.status || 'PENDING',
+        note: eventData.note || null,
         createdAt: eventData.createdAt || new Date().toISOString(),
         items: (eventData.items || []).map(it => ({
           productName: it.productName || 'Món',
           quantity: it.quantity || 1,
+          note: it.note || null,
           modifiers: it.modifiers || [],
           station: it.station || inferStation(it.productName || '')
         })),
@@ -718,6 +723,13 @@
             </div>
           </div>
 
+          ${order.note ? `
+            <div class="px-4 py-2 bg-amber-950/40 border-b border-amber-800/40 text-xs text-amber-300 flex items-center gap-2">
+              <i class="fa-solid fa-note-sticky text-[11px] shrink-0"></i>
+              <span class="font-medium">${order.note}</span>
+            </div>
+          ` : ''}
+
           <div class="p-3.5 flex-1 space-y-2.5 overflow-y-auto max-h-72 no-scrollbar">
             ${visibleItems.map(item => `
               <div class="bg-[#0C0C0B] rounded-xl p-3 border border-[#222220]">
@@ -740,6 +752,11 @@
                         + ${m.name}
                       </span>
                     ` : '').join('')}
+                  </div>
+                ` : ''}
+                ${item.note ? `
+                  <div class="mt-1.5 pl-8 text-[11px] text-amber-300/90 italic">
+                    <i class="fa-regular fa-comment-dots mr-1"></i>${item.note}
                   </div>
                 ` : ''}
               </div>

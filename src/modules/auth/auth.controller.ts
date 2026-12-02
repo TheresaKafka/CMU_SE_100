@@ -4,6 +4,8 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -13,6 +15,9 @@ import { LoginDto } from './dto/login.dto.js';
 import { PosLoginDto } from './dto/pos-login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../../common/guards/roles.guard.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
+import { UserRole } from '../../common/enums/user-role.enum.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 
 @ApiTags('Auth')
@@ -61,5 +66,39 @@ export class AuthController {
   @Get('me')
   async getProfile(@CurrentUser('id') userId: string) {
     return this.authService.getProfile(userId);
+  }
+
+  @ApiOperation({ summary: 'Danh sách nhân viên (Quyền: Admin, Manager)' })
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Get('users')
+  async listUsers() {
+    return this.authService.listUsers();
+  }
+
+  @ApiOperation({ summary: 'Cập nhật vai trò, mã PIN hoặc trạng thái nhân viên' })
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Patch('users/:id')
+  async updateUser(
+    @Param('id') id: string,
+    @Body() body: { roleName?: string; posPin?: string | null; status?: 'ACTIVE' | 'INACTIVE' },
+  ) {
+    return this.authService.updateUser(id, body);
+  }
+
+  @ApiOperation({ summary: 'Đặt lại mã PIN POS cho nhân viên' })
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @HttpCode(HttpStatus.OK)
+  @Post('users/:id/reset-pin')
+  async resetUserPin(
+    @Param('id') id: string,
+    @Body() body: { posPin: string },
+  ) {
+    return this.authService.resetUserPin(id, body.posPin);
   }
 }

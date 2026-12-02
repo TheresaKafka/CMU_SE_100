@@ -6,7 +6,9 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
+  IsString,
   IsUUID,
   Min,
   ValidateNested,
@@ -51,6 +53,11 @@ export class CreateOrderItemDto {
   @ValidateNested({ each: true })
   @Type(() => OrderItemModifierDto)
   modifiers?: OrderItemModifierDto[];
+
+  @ApiPropertyOptional({ example: 'Ít đá, mang lên trước', description: 'Ghi chú riêng cho món' })
+  @IsOptional()
+  @IsString()
+  note?: string;
 }
 
 export class CreateOrderDto {
@@ -99,4 +106,26 @@ export class CreateOrderDto {
     message: 'Phương thức thanh toán phải là CASH, QR hoặc CARD',
   })
   paymentMethod?: PaymentMethod;
+
+  @ApiPropertyOptional({ example: 10000, description: 'Số tiền giảm giá (VNĐ)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  discountAmount?: number;
+
+  @ApiPropertyOptional({ example: 'Voucher VIP 10%', description: 'Lý do/mã giảm giá' })
+  @IsOptional()
+  @IsString()
+  discountNote?: string;
+
+  @ApiPropertyOptional({ example: 100000, description: 'Tiền khách đưa (Tiền mặt)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  cashReceived?: number;
+
+  @ApiPropertyOptional({ example: 'Khách quen ngồi góc cửa sổ', description: 'Ghi chú toàn đơn hàng' })
+  @IsOptional()
+  @IsString()
+  note?: string;
 }

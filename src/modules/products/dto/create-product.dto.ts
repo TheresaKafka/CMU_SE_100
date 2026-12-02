@@ -70,6 +70,11 @@ export class CreateProductDto {
   @IsNotEmpty({ message: 'Giá cơ bản không được để trống' })
   basePrice!: number;
 
+  @ApiPropertyOptional({ example: 'https://example.com/coffee.jpg', description: 'Đường dẫn ảnh sản phẩm' })
+  @IsOptional()
+  @IsString()
+  imageUrl?: string;
+
   @ApiPropertyOptional({ example: true, description: 'Trạng thái kinh doanh' })
   @IsOptional()
   @IsBoolean()

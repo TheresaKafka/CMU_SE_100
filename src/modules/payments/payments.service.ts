@@ -6,8 +6,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
-import { InventoryService } from '../inventory/inventory.service.js';
-import { KdsGateway } from '../kds/kds.gateway.js';
+import { KafkaService } from '../../common/kafka/kafka.service.js';
+import { TOPIC_PAYMENT_COMPLETED } from './payment-events.consumer.js';
 import { SepayWebhookDto } from './dto/sepay-webhook.dto.js';
 import { OrderStatus, PaymentMethod } from '../orders/dto/order.enums.js';
 
@@ -18,8 +18,7 @@ export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
-    private readonly inventoryService: InventoryService,
-    private readonly kdsGateway: KdsGateway,
+    private readonly kafkaService: KafkaService,
   ) {}
 
   /**
@@ -190,9 +189,8 @@ export class PaymentsService {
       };
     }
 
-    // 4. Thực thi Database Transaction ACID
+    // 4. Thực thi Database Transaction ACID (nhanh: chỉ cập nhật Order PAID & giải phóng bàn)
     await this.prisma.transaction(async (tx) => {
-      // Cập nhật trạng thái đơn hàng sang PAID
       await tx.orm.public.Order
         .where({ id: order.id })
         .update({
@@ -200,9 +198,6 @@ export class PaymentsService {
           paymentMethod: PaymentMethod.QR,
           updatedAt: new Date(),
         });
-
-      // Tự động trừ kho nguyên liệu theo định mức BOM (INV-03)
-      await this.inventoryService.deductInventoryForOrder(order.id, tx);
 
       // Giải phóng bàn nếu không còn đơn PENDING nào khác của bàn đó
       if (order.tableId) {
@@ -220,21 +215,22 @@ export class PaymentsService {
 
     const paidAt = new Date().toISOString();
 
-    // 5. Bắn sự kiện WebSockets real-time thông báo cho KDS & POS
-    this.kdsGateway.emitOrderPaid({
+    // 5. Đẩy sự kiện sang Kafka (trừ kho BOM + bắn WebSocket KDS/POS bất đồng bộ, có retry & DLQ)
+    await this.kafkaService.publish(TOPIC_PAYMENT_COMPLETED, order.id, {
       orderId: order.id,
       status: OrderStatus.PAID,
       paymentMethod: PaymentMethod.QR,
       paidAt,
+      source: 'SEPAY_WEBHOOK',
     });
 
     this.logger.log(
-      `Xử lý thanh toán QR SePay thành công đơn hàng #${order.id.slice(0, 8)} (${dto.transferAmount}đ)`,
+      `Xác nhận thanh toán QR SePay đơn hàng #${order.id.slice(0, 8)} (${dto.transferAmount}đ) -> Đã đẩy vào Kafka`,
     );
 
     return {
       success: true,
-      message: 'Xác nhận thanh toán SePay thành công và đã tự động khấu trừ kho',
+      message: 'Xác nhận thanh toán SePay thành công (đang xử lý trừ kho & KDS qua Kafka)',
       orderId: order.id,
       paidAt,
     };

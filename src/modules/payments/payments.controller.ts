@@ -11,13 +11,17 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { PaymentsService } from './payments.service.js';
+import { KafkaService } from '../../common/kafka/kafka.service.js';
 import { SepayWebhookDto } from './dto/sepay-webhook.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 
 @ApiTags('Payments & QR')
 @Controller('payments')
 export class PaymentsController {
-  constructor(private readonly paymentsService: PaymentsService) {}
+  constructor(
+    private readonly paymentsService: PaymentsService,
+    private readonly kafkaService: KafkaService,
+  ) {}
 
   @ApiOperation({
     summary: 'Webhook nhận IPN từ SePay (Tự động xác nhận thanh toán & trừ kho BOM)',
@@ -54,6 +58,16 @@ export class PaymentsController {
   @Get('orders/:id/status')
   async getPaymentStatus(@Param('id') orderId: string) {
     return this.paymentsService.checkPaymentStatus(orderId);
+  }
+
+  @ApiOperation({
+    summary: 'Kiểm tra trạng thái Kafka Event Bus & Dead-Letter Queue cho quy trình thanh toán',
+  })
+  @ApiBearerAuth('JWT-auth')
+  @UseGuards(JwtAuthGuard)
+  @Get('kafka-status')
+  getKafkaStatus() {
+    return this.kafkaService.getStatus();
   }
 }
 

@@ -7,6 +7,7 @@ export interface KdsItemEvent {
   productId: string;
   productName: string;
   quantity: number;
+  note?: string | null;
   modifiers: KdsModifierEvent[];
   station: 'HOT_BAR' | 'COLD_BAR' | 'WARMING_STATION' | 'BAR';
 }
@@ -18,6 +19,7 @@ export interface KdsOrderEvent {
   tableNumber: string | null;
   areaName: string | null;
   status: string;
+  note?: string | null;
   items: KdsItemEvent[];
   totalAmount: number;
   createdAt: string;

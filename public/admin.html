@@ -58,6 +58,21 @@
           <i class="fa-solid fa-receipt text-sm w-4"></i>
           <span>Lịch Sử Đơn Hàng</span>
         </button>
+
+        <button onclick="switchTab('purchase-orders')" id="nav-purchase-orders" class="nav-btn w-full px-4 py-3 rounded-xl transition flex items-center gap-3 text-stone-400 hover:text-white hover:bg-stone-800">
+          <i class="fa-solid fa-truck-ramp-box text-sm w-4"></i>
+          <span>Phiếu Nhập & Nhật Ký</span>
+        </button>
+
+        <button onclick="switchTab('shifts')" id="nav-shifts" class="nav-btn w-full px-4 py-3 rounded-xl transition flex items-center gap-3 text-stone-400 hover:text-white hover:bg-stone-800">
+          <i class="fa-solid fa-file-invoice-dollar text-sm w-4"></i>
+          <span>Chốt Ca & Z-Report</span>
+        </button>
+
+        <button onclick="switchTab('users')" id="nav-users" class="nav-btn w-full px-4 py-3 rounded-xl transition flex items-center gap-3 text-stone-400 hover:text-white hover:bg-stone-800">
+          <i class="fa-solid fa-users-gear text-sm w-4"></i>
+          <span>Nhân Viên & PIN</span>
+        </button>
       </nav>
     </div>
 
@@ -324,6 +339,115 @@
           </table>
         </div>
       </section>
+
+      <!-- ============================================== -->
+      <!-- TAB 6: PHIẾU NHẬP KHO & NHẬT KÝ BIẾN ĐỘNG -->
+      <!-- ============================================== -->
+      <section id="tab-purchase-orders" class="tab-content space-y-6 hidden">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 class="text-lg font-bold text-stone-900">Phiếu Nhập Kho (PO) & Nhật Ký Kho</h3>
+            <p class="text-xs text-stone-500">Tạo phiếu nhập nguyên liệu từ nhà cung cấp & theo dõi lịch sử biến động</p>
+          </div>
+          <button onclick="openCreatePoModal()" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md flex items-center gap-2 transition">
+            <i class="fa-solid fa-plus"></i> Tạo Phiếu Nhập Kho
+          </button>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-stone-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-stone-200 font-bold text-sm text-stone-800">Danh Sách Phiếu Nhập Kho</div>
+          <table class="w-full text-left text-xs">
+            <thead class="bg-stone-50 border-b border-stone-200 text-stone-500 uppercase tracking-wider font-bold">
+              <tr>
+                <th class="p-4 pl-6">Mã PO</th>
+                <th class="p-4">Nhà cung cấp</th>
+                <th class="p-4">Chi tiết nguyên liệu</th>
+                <th class="p-4">Tổng tiền</th>
+                <th class="p-4">Trạng thái</th>
+                <th class="p-4 text-right pr-6">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="poTableBody" class="divide-y divide-stone-100"></tbody>
+          </table>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-stone-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-stone-200 font-bold text-sm text-stone-800">Nhật Ký Biến Động Kho Gần Nhất</div>
+          <table class="w-full text-left text-xs">
+            <thead class="bg-stone-50 border-b border-stone-200 text-stone-500 uppercase tracking-wider font-bold">
+              <tr>
+                <th class="p-4 pl-6">Thời gian</th>
+                <th class="p-4">Nguyên liệu</th>
+                <th class="p-4">Loại</th>
+                <th class="p-4">Biến động</th>
+                <th class="p-4">Tồn sau</th>
+                <th class="p-4">Lý do</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryLogsTableBody" class="divide-y divide-stone-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ============================================== -->
+      <!-- TAB 7: BÁO CÁO CHỐT CA (Z-REPORT & CHÊNH LỆCH) -->
+      <!-- ============================================== -->
+      <section id="tab-shifts" class="tab-content space-y-6 hidden">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 class="text-lg font-bold text-stone-900">Báo Cáo Chốt Ca (Z-Report) & Chênh Lệch Tiền Mặt</h3>
+            <p class="text-xs text-stone-500">Đối soát tiền đầu ca, doanh thu tiền mặt và tiền thực tế bàn giao cuối ca</p>
+          </div>
+          <button onclick="renderShifts()" class="px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-900 text-white font-bold text-xs flex items-center gap-2 transition">
+            <i class="fa-solid fa-rotate"></i> Làm mới
+          </button>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-stone-200 shadow-sm overflow-hidden">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-stone-50 border-b border-stone-200 text-stone-500 uppercase tracking-wider font-bold">
+              <tr>
+                <th class="p-4 pl-6">Ca / Thu ngân</th>
+                <th class="p-4">Bắt đầu - Kết thúc</th>
+                <th class="p-4">Tiền đầu ca</th>
+                <th class="p-4">Thực tế két</th>
+                <th class="p-4">Chênh lệch / Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody id="shiftsTableBody" class="divide-y divide-stone-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ============================================== -->
+      <!-- TAB 8: QUẢN LÝ NHÂN VIÊN & MÃ PIN -->
+      <!-- ============================================== -->
+      <section id="tab-users" class="tab-content space-y-6 hidden">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 class="text-lg font-bold text-stone-900">Quản Lý Nhân Viên & Mã PIN POS</h3>
+            <p class="text-xs text-stone-500">Cấp tài khoản nhân viên, phân quyền (ADMIN/MANAGER/CASHIER/BARISTA) và đặt mã PIN POS</p>
+          </div>
+          <button onclick="openCreateUserModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md flex items-center gap-2 transition">
+            <i class="fa-solid fa-user-plus"></i> Thêm Nhân Viên
+          </button>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-stone-200 shadow-sm overflow-hidden">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-stone-50 border-b border-stone-200 text-stone-500 uppercase tracking-wider font-bold">
+              <tr>
+                <th class="p-4 pl-6">Tên đăng nhập</th>
+                <th class="p-4">Vai trò</th>
+                <th class="p-4">Mã PIN POS</th>
+                <th class="p-4">Trạng thái</th>
+                <th class="p-4 text-right pr-6">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody" class="divide-y divide-stone-100"></tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -355,6 +479,12 @@
           <label class="block font-bold text-stone-700 mb-1">Giá bán cơ bản (VNĐ)</label>
           <input type="number" id="prodPriceInput" required min="1000" step="1000" placeholder="35000"
             class="w-full px-4 py-2.5 rounded-xl border border-stone-300 focus:border-indigo-500 font-bold text-sm outline-none">
+        </div>
+
+        <div>
+          <label class="block font-bold text-stone-700 mb-1">Link ảnh sản phẩm (tùy chọn)</label>
+          <input type="url" id="prodImageInput" placeholder="https://..."
+            class="w-full px-4 py-2.5 rounded-xl border border-stone-300 focus:border-indigo-500 font-medium outline-none">
         </div>
 
         <div class="pt-2">
@@ -635,6 +765,9 @@
       if (tabId === 'inventory') renderInventory();
       if (tabId === 'tables') renderTables();
       if (tabId === 'orders') renderOrders();
+      if (tabId === 'purchase-orders') renderPurchaseOrders();
+      if (tabId === 'shifts') renderShifts();
+      if (tabId === 'users') renderUsers();
     }
 
     // 1. Render Analytics Tab
@@ -745,12 +878,13 @@
       const name = document.getElementById('prodNameInput').value.trim();
       const categoryId = document.getElementById('prodCategorySelect').value;
       const basePrice = Number(document.getElementById('prodPriceInput').value);
+      const imageUrl = document.getElementById('prodImageInput')?.value?.trim() || undefined;
 
       try {
         const res = await fetch('/api/v1/products', {
           method: 'POST',
           headers: authHeaders(),
-          body: JSON.stringify({ name, categoryId, basePrice, isActive: true })
+          body: JSON.stringify({ name, categoryId, basePrice, imageUrl, isActive: true })
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json.message || 'Lỗi thêm món');
@@ -1103,6 +1237,238 @@
           </td>
         </tr>
       `).join('');
+    }
+
+    // 6. Purchase Orders & Inventory Logs
+    async function renderPurchaseOrders() {
+      try {
+        const [poRes, logRes] = await Promise.all([
+          fetch('/api/v1/inventory/purchase-orders', { headers: authHeaders() }),
+          fetch('/api/v1/inventory/logs?limit=40', { headers: authHeaders() })
+        ]);
+        const pos = (await poRes.json()).data || [];
+        const logs = (await logRes.json()).data || [];
+
+        const poBody = document.getElementById('poTableBody');
+        poBody.innerHTML = pos.length === 0
+          ? '<tr><td colspan="6" class="p-6 text-center text-stone-400">Chưa có phiếu nhập kho nào.</td></tr>'
+          : pos.map(po => `
+            <tr class="hover:bg-stone-50">
+              <td class="p-4 pl-6 font-bold">#${po.id.slice(0, 8)}</td>
+              <td class="p-4 font-semibold">${po.supplier}</td>
+              <td class="p-4 text-stone-600">${(po.items || []).map(i => `${i.ingredientName}: ${i.quantity} ${i.unit}`).join(', ')}</td>
+              <td class="p-4 font-extrabold text-amber-700">${Number(po.totalAmount).toLocaleString()}đ</td>
+              <td class="p-4"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${po.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${po.status}</span></td>
+              <td class="p-4 pr-6 text-right">
+                ${po.status === 'DRAFT' ? `<button onclick="receivePo('${po.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]">Xác nhận nhập kho</button>` : '<span class="text-stone-400">Đã nhập</span>'}
+              </td>
+            </tr>
+          `).join('');
+
+        const logBody = document.getElementById('inventoryLogsTableBody');
+        logBody.innerHTML = logs.length === 0
+          ? '<tr><td colspan="6" class="p-6 text-center text-stone-400">Chưa có lịch sử biến động kho.</td></tr>'
+          : logs.map(l => `
+            <tr class="hover:bg-stone-50">
+              <td class="p-4 pl-6 text-stone-500">${new Date(l.createdAt).toLocaleString('vi-VN')}</td>
+              <td class="p-4 font-bold text-stone-800">${l.ingredientName}</td>
+              <td class="p-4"><span class="px-2 py-0.5 rounded bg-stone-100 font-bold text-[10px]">${l.type}</span></td>
+              <td class="p-4 font-extrabold ${l.changeAmount >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${l.changeAmount >= 0 ? '+' : ''}${l.changeAmount} ${l.unit}</td>
+              <td class="p-4 font-bold">${l.balanceAfter} ${l.unit}</td>
+              <td class="p-4 text-stone-500">${l.reason || '—'}</td>
+            </tr>
+          `).join('');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function openCreatePoModal() {
+      if (!ingredients || ingredients.length === 0) {
+        return Swal.fire({ icon: 'warning', title: 'Chưa có nguyên liệu', text: 'Hãy thêm nguyên liệu trong tab Kho trước.' });
+      }
+      const { value: formVal, isConfirmed } = await Swal.fire({
+        title: 'Tạo Phiếu Nhập Kho Mới',
+        html: `
+          <div class="text-left space-y-3 text-xs">
+            <div>
+              <label class="block font-bold mb-1">Nhà cung cấp:</label>
+              <input id="poSupplier" class="w-full px-3 py-2 border rounded-xl" placeholder="VD: Công ty Cà Phê Tây Nguyên">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Nguyên liệu:</label>
+              <select id="poIngId" class="w-full px-3 py-2 border rounded-xl">
+                ${ingredients.map(i => `<option value="${i.id}">${i.name} (${i.unit})</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold mb-1">Số lượng nhập:</label>
+                <input id="poQty" type="number" min="1" value="100" class="w-full px-3 py-2 border rounded-xl">
+              </div>
+              <div>
+                <label class="block font-bold mb-1">Đơn giá (VNĐ):</label>
+                <input id="poPrice" type="number" min="0" value="50000" class="w-full px-3 py-2 border rounded-xl">
+              </div>
+            </div>
+          </div>
+        `,
+        showCancelButton: true,
+        confirmButtonColor: '#d97706',
+        confirmButtonText: 'Tạo Phiếu (DRAFT)',
+        cancelButtonText: 'Hủy',
+        preConfirm: () => ({
+          supplier: document.getElementById('poSupplier').value.trim(),
+          ingredientId: document.getElementById('poIngId').value,
+          quantity: Number(document.getElementById('poQty').value),
+          unitPrice: Number(document.getElementById('poPrice').value)
+        })
+      });
+      if (!isConfirmed || !formVal.supplier) return;
+      const res = await fetch('/api/v1/inventory/purchase-orders', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          supplier: formVal.supplier,
+          items: [{ ingredientId: formVal.ingredientId, quantity: formVal.quantity, unitPrice: formVal.unitPrice }]
+        })
+      });
+      if (res.ok) {
+        Swal.fire({ icon: 'success', title: 'Đã tạo phiếu nhập kho', timer: 1200, showConfirmButton: false });
+        renderPurchaseOrders();
+      }
+    }
+
+    async function receivePo(poId) {
+      const res = await fetch(`/api/v1/inventory/purchase-orders/${poId}/receive`, { method: 'POST', headers: authHeaders() });
+      if (res.ok) {
+        Swal.fire({ icon: 'success', title: 'Đã nhập kho thành công!', timer: 1200, showConfirmButton: false });
+        await loadAllData();
+        renderPurchaseOrders();
+      }
+    }
+
+    // 7. Shift Z-Report & Cash Variance
+    async function renderShifts() {
+      try {
+        const res = await fetch('/api/v1/shifts/history', { headers: authHeaders() });
+        const json = await res.json();
+        const shifts = json.data || json || [];
+        const tbody = document.getElementById('shiftsTableBody');
+        tbody.innerHTML = shifts.length === 0
+          ? '<tr><td colspan="5" class="p-6 text-center text-stone-400">Chưa có dữ liệu ca làm việc.</td></tr>'
+          : shifts.map(s => {
+            const variance = s.actualEndingCash != null ? Number(s.actualEndingCash) - Number(s.startingCash || 0) : null;
+            return `
+              <tr class="hover:bg-stone-50">
+                <td class="p-4 pl-6 font-bold">#${s.id.slice(0, 8)} • ${s.cashier?.username || 'Thu ngân'}</td>
+                <td class="p-4 text-stone-500">${new Date(s.startTime).toLocaleString('vi-VN')} ${s.endTime ? '→ ' + new Date(s.endTime).toLocaleTimeString('vi-VN') : ''}</td>
+                <td class="p-4 font-bold">${Number(s.startingCash || 0).toLocaleString()}đ</td>
+                <td class="p-4 font-bold text-amber-700">${s.actualEndingCash != null ? Number(s.actualEndingCash).toLocaleString() + 'đ' : 'Đang mở'}</td>
+                <td class="p-4">
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${s.status === 'OPEN' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-800'}">${s.status}</span>
+                  ${variance != null ? `<span class="ml-2 text-[11px] font-bold ${variance >= 0 ? 'text-emerald-600' : 'text-rose-600'}">(${variance >= 0 ? '+' : ''}${variance.toLocaleString()}đ)</span>` : ''}
+                </td>
+              </tr>
+            `;
+          }).join('');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // 8. User Management & PIN
+    async function renderUsers() {
+      try {
+        const res = await fetch('/api/v1/auth/users', { headers: authHeaders() });
+        const json = await res.json();
+        const users = json.data || json || [];
+        const tbody = document.getElementById('usersTableBody');
+        tbody.innerHTML = users.map(u => `
+          <tr class="hover:bg-stone-50">
+            <td class="p-4 pl-6 font-bold text-stone-900">${u.username}</td>
+            <td class="p-4"><span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-[10px]">${u.role}</span></td>
+            <td class="p-4 font-mono font-bold text-stone-600">${u.posPin || '—'}</td>
+            <td class="p-4"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${u.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${u.status}</span></td>
+            <td class="p-4 pr-6 text-right space-x-2">
+              <button onclick="resetUserPin('${u.id}', '${u.username}')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[11px]">Đổi PIN</button>
+              <button onclick="toggleUserStatus('${u.id}', '${u.status}')" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-[11px]">${u.status === 'ACTIVE' ? 'Khóa' : 'Mở'}</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function openCreateUserModal() {
+      const { value: formVal, isConfirmed } = await Swal.fire({
+        title: 'Thêm Nhân Viên Mới',
+        html: `
+          <div class="text-left space-y-3 text-xs">
+            <input id="newUsername" class="w-full px-3 py-2 border rounded-xl" placeholder="Tên đăng nhập (VD: barista01)">
+            <input id="newPassword" type="password" class="w-full px-3 py-2 border rounded-xl" placeholder="Mật khẩu (>= 6 ký tự)">
+            <select id="newRole" class="w-full px-3 py-2 border rounded-xl">
+              <option value="CASHIER">CASHIER (Thu ngân)</option>
+              <option value="BARISTA">BARISTA (Pha chế)</option>
+              <option value="MANAGER">MANAGER (Quản lý)</option>
+              <option value="ADMIN">ADMIN (Quản trị)</option>
+            </select>
+            <input id="newPin" class="w-full px-3 py-2 border rounded-xl" placeholder="Mã PIN POS (VD: 1234)">
+          </div>
+        `,
+        showCancelButton: true,
+        confirmButtonColor: '#4f46e5',
+        confirmButtonText: 'Tạo tài khoản',
+        cancelButtonText: 'Hủy',
+        preConfirm: () => ({
+          username: document.getElementById('newUsername').value.trim(),
+          password: document.getElementById('newPassword').value,
+          roleName: document.getElementById('newRole').value,
+          posPin: document.getElementById('newPin').value.trim() || undefined
+        })
+      });
+      if (!isConfirmed || !formVal.username || !formVal.password) return;
+      const res = await fetch('/api/v1/auth/register', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(formVal)
+      });
+      const json = await res.json();
+      if (!res.ok) return Swal.fire({ icon: 'error', title: 'Lỗi', text: json.message || 'Không thể tạo' });
+      Swal.fire({ icon: 'success', title: 'Đã tạo nhân viên', timer: 1200, showConfirmButton: false });
+      renderUsers();
+    }
+
+    async function resetUserPin(id, username) {
+      const { value: posPin, isConfirmed } = await Swal.fire({
+        title: `Đổi mã PIN POS cho ${username}`,
+        input: 'text',
+        inputPlaceholder: 'Nhập mã PIN mới (VD: 5678)',
+        showCancelButton: true,
+        confirmButtonColor: '#d97706',
+        confirmButtonText: 'Lưu PIN'
+      });
+      if (!isConfirmed || !posPin) return;
+      const res = await fetch(`/api/v1/auth/users/${id}/reset-pin`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ posPin })
+      });
+      if (res.ok) {
+        Swal.fire({ icon: 'success', title: 'Đã cập nhật PIN', timer: 1000, showConfirmButton: false });
+        renderUsers();
+      }
+    }
+
+    async function toggleUserStatus(id, currentStatus) {
+      const nextStatus = currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+      const res = await fetch(`/api/v1/auth/users/${id}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ status: nextStatus })
+      });
+      if (res.ok) renderUsers();
     }
 
     function logout() {

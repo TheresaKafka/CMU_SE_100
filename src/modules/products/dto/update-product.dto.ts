@@ -18,6 +18,11 @@ export class UpdateProductDto {
   @Min(0, { message: 'Giá cơ bản không được âm' })
   basePrice?: number;
 
+  @ApiPropertyOptional({ example: 'https://example.com/coffee.jpg' })
+  @IsOptional()
+  @IsString()
+  imageUrl?: string;
+
   @ApiPropertyOptional({ example: true })
   @IsOptional()
   @IsBoolean()

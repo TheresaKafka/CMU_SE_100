@@ -85,6 +85,7 @@ export class ProductsService {
       id: p.id,
       name: p.name,
       basePrice: Number(p.basePrice),
+      imageUrl: p.imageUrl ?? null,
       isActive: p.isActive,
       category: {
         id: p.category.id,
@@ -119,6 +120,7 @@ export class ProductsService {
       id: product.id,
       name: product.name,
       basePrice: Number(product.basePrice),
+      imageUrl: product.imageUrl ?? null,
       isActive: product.isActive,
       category: {
         id: product.category.id,
@@ -155,6 +157,7 @@ export class ProductsService {
         categoryId: dto.categoryId,
         name: dto.name,
         basePrice: basePriceFormatted,
+        imageUrl: dto.imageUrl ?? null,
         isActive: dto.isActive ?? true,
       });
 
@@ -204,12 +207,14 @@ export class ProductsService {
       name?: string;
       basePrice?: string;
       categoryId?: string;
+      imageUrl?: string | null;
       isActive?: boolean;
     } = {};
 
     if (dto.name !== undefined) updates.name = dto.name;
     if (dto.basePrice !== undefined) updates.basePrice = dto.basePrice.toFixed(2);
     if (dto.categoryId !== undefined) updates.categoryId = dto.categoryId;
+    if (dto.imageUrl !== undefined) updates.imageUrl = dto.imageUrl || null;
     if (dto.isActive !== undefined) updates.isActive = dto.isActive;
 
     await this.prisma.orm.public.Product.where({ id }).update(updates);

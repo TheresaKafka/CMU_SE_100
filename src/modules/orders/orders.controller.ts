@@ -83,12 +83,27 @@ export class OrdersController {
     return this.ordersService.cancelOrder(orderId);
   }
 
+  @ApiOperation({ summary: 'Tách đơn hàng (Split Bill - Quyền: Cashier, Admin, Manager)' })
+  @ApiResponse({ status: 200, description: 'Tách đơn thành công' })
+  @Roles(UserRole.CASHIER, UserRole.ADMIN, UserRole.MANAGER)
+  @HttpCode(HttpStatus.OK)
+  @Post(':id/split')
+  async splitOrder(
+    @Param('id') orderId: string,
+    @Body() body: { itemIds: string[] },
+  ) {
+    return this.ordersService.splitOrder(orderId, body.itemIds);
+  }
+
   @ApiOperation({ summary: 'Báo cáo doanh thu & KPI bán hàng cho HQ Dashboard' })
   @ApiResponse({ status: 200, description: 'Dữ liệu tổng quan doanh thu, tiền mặt, QR và top món bán chạy' })
   @Roles(UserRole.CASHIER, UserRole.ADMIN, UserRole.MANAGER)
   @Get('analytics/summary')
-  async getOrderAnalytics() {
-    return this.ordersService.getOrderAnalytics();
+  async getOrderAnalytics(
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
+  ) {
+    return this.ordersService.getOrderAnalytics(fromDate, toDate);
   }
 
   @ApiOperation({ summary: 'Xem chi tiết hóa đơn (in bill, in sticker ly, xem KDS)' })

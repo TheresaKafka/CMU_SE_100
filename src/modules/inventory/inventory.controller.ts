@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -90,6 +91,43 @@ export class InventoryController {
   @Post('adjust')
   async adjustStock(@Body() dto: StockAdjustmentDto) {
     return this.inventoryService.adjustStock(dto);
+  }
+
+  @ApiOperation({ summary: 'Danh sách phiếu nhập kho (Purchase Orders)' })
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Get('purchase-orders')
+  async getPurchaseOrders() {
+    return this.inventoryService.getPurchaseOrders();
+  }
+
+  @ApiOperation({ summary: 'Tạo phiếu nhập kho mới (DRAFT)' })
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Post('purchase-orders')
+  async createPurchaseOrder(
+    @Body() body: { supplier: string; items: Array<{ ingredientId: string; quantity: number; unitPrice: number }> },
+  ) {
+    return this.inventoryService.createPurchaseOrder(body);
+  }
+
+  @ApiOperation({ summary: 'Xác nhận nhận hàng & cộng tồn kho theo phiếu nhập' })
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @HttpCode(HttpStatus.OK)
+  @Post('purchase-orders/:id/receive')
+  async receivePurchaseOrder(@Param('id') id: string) {
+    return this.inventoryService.receivePurchaseOrder(id);
+  }
+
+  @ApiOperation({ summary: 'Lịch sử biến động kho (Inventory Logs)' })
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @Get('logs')
+  async getInventoryLogs(
+    @Query('limit') limit?: string,
+    @Query('ingredientId') ingredientId?: string,
+  ) {
+    return this.inventoryService.getInventoryLogs(
+      limit ? parseInt(limit, 10) : 50,
+      ingredientId,
+    );
   }
 }
 

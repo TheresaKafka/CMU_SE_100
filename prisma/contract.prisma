@@ -68,6 +68,7 @@ model User {
   id           Uuid        @id @onCreate(uuid())
   roleId       Uuid        @map("role_id")
   username     String      @unique
+  email        String?     @unique
   passwordHash String      @map("password_hash")
   posPin       VarChar(6)? @map("pos_pin")
   status       UserStatus  @default(ACTIVE)
@@ -79,6 +80,17 @@ model User {
   shifts       Shift[]
 
   @@map("users")
+}
+
+model EmailOtp {
+  id         Uuid     @id @onCreate(uuid())
+  email      String   @unique
+  code       String   @map("otp_code")
+  expiresAt  DateTime @map("expires_at")
+  lastSentAt DateTime @map("last_sent_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("email_otps")
 }
 
 // ==========================================

@@ -12,6 +12,10 @@
       "model": "Category",
       "namespace": "public"
     },
+    "email_otps": {
+      "model": "EmailOtp",
+      "namespace": "public"
+    },
     "ingredients": {
       "model": "Ingredient",
       "namespace": "public"
@@ -372,6 +376,86 @@
               },
               "namespaceId": "public",
               "table": "categories"
+            }
+          },
+          "EmailOtp": {
+            "fields": {
+              "code": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "email": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "expiresAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "lastSentAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "code": {
+                  "column": "otp_code"
+                },
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "email": {
+                  "column": "email"
+                },
+                "expiresAt": {
+                  "column": "expires_at"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "lastSentAt": {
+                  "column": "last_sent_at"
+                }
+              },
+              "namespaceId": "public",
+              "table": "email_otps"
             }
           },
           "Ingredient": {
@@ -2188,6 +2272,13 @@
                   }
                 }
               },
+              "email": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -2302,6 +2393,9 @@
               "fields": {
                 "createdAt": {
                   "column": "created_at"
+                },
+                "email": {
+                  "column": "email"
                 },
                 "id": {
                   "column": "id"
@@ -2439,6 +2533,67 @@
                 ]
               },
               "uniques": []
+            },
+            "email_otps": {
+              "columns": {
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "email": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "expires_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "last_sent_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "otp_code": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "email"
+                  ]
+                }
+              ]
             },
             "ingredients": {
               "columns": {
@@ -3972,6 +4127,11 @@
                     "precision": 3
                   }
                 },
+                "email": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -4065,6 +4225,11 @@
                   "columns": [
                     "username"
                   ]
+                },
+                {
+                  "columns": [
+                    "email"
+                  ]
                 }
               ]
             }
@@ -4140,10 +4305,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c74486cf74d1b56bc5bbaeb5e1d1ba33616058fd1657598815074c81578c28cc"
+    "storageHash": "5d96b43a4e8211c4d2afbd742d6a83384e0e35be7ae77a9b0ff6a718574a62ce"
   },
   "execution": {
-    "executionHash": "e03573b654384ed06dfe8cb781c98db6080e83088cf0b3a347f303b1bb70ad44",
+    "executionHash": "c345194921a90546561232fe390fff6526c7b50ae81aa0f587e846019e0463d2",
     "mutations": {
       "defaults": [
         {
@@ -4164,6 +4329,17 @@
           },
           "ref": {
             "entry": "categories",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "email_otps",
             "field": "id",
             "namespace": "public"
           }

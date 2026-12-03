@@ -14,6 +14,7 @@ import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { PosLoginDto } from './dto/pos-login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { RequestEmailOtpDto, VerifyEmailOtpDto } from './dto/email-otp.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -58,6 +59,26 @@ export class AuthController {
     return this.authService.posLogin(dto);
   }
 
+  @ApiOperation({ summary: 'Gửi mã OTP 6 số tới Gmail nhân viên qua RabbitMQ (TTL 5 phút, đợi 30s mới gửi lại)' })
+  @HttpCode(HttpStatus.OK)
+  @Post('otp/request')
+  async requestEmailOtp(@Body() dto: RequestEmailOtpDto) {
+    return this.authService.requestEmailOtp(dto.email);
+  }
+
+  @ApiOperation({ summary: 'Xác thực mã OTP Gmail (chỉ giữ mã mới nhất, hiệu lực 5 phút)' })
+  @HttpCode(HttpStatus.OK)
+  @Post('otp/verify')
+  async verifyEmailOtp(@Body() dto: VerifyEmailOtpDto) {
+    return this.authService.verifyEmailOtp(dto.email, dto.otp);
+  }
+
+  @ApiOperation({ summary: 'Kiểm tra trạng thái RabbitMQ & Gmail OTP' })
+  @Get('otp/status')
+  getOtpSystemStatus() {
+    return this.authService.getOtpSystemStatus();
+  }
+
   @ApiOperation({ summary: 'Lấy thông tin tài khoản đang đăng nhập' })
   @ApiBearerAuth('JWT-auth')
   @ApiResponse({ status: 200, description: 'Lấy thông tin thành công' })
@@ -84,7 +105,7 @@ export class AuthController {
   @Patch('users/:id')
   async updateUser(
     @Param('id') id: string,
-    @Body() body: { roleName?: string; posPin?: string | null; status?: 'ACTIVE' | 'INACTIVE' },
+    @Body() body: { roleName?: string; posPin?: string | null; email?: string | null; status?: 'ACTIVE' | 'INACTIVE' },
   ) {
     return this.authService.updateUser(id, body);
   }

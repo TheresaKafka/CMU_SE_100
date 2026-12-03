@@ -438,6 +438,7 @@
             <thead class="bg-stone-50 border-b border-stone-200 text-stone-500 uppercase tracking-wider font-bold">
               <tr>
                 <th class="p-4 pl-6">Tên đăng nhập</th>
+                <th class="p-4">Email Gmail</th>
                 <th class="p-4">Vai trò</th>
                 <th class="p-4">Mã PIN POS</th>
                 <th class="p-4">Trạng thái</th>
@@ -1416,10 +1417,12 @@
         tbody.innerHTML = users.map(u => `
           <tr class="hover:bg-stone-50">
             <td class="p-4 pl-6 font-bold text-stone-900">${u.username}</td>
+            <td class="p-4 text-stone-600">${u.email || '—'}</td>
             <td class="p-4"><span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-[10px]">${u.role}</span></td>
             <td class="p-4 font-mono font-bold text-stone-600">${u.posPin || '—'}</td>
             <td class="p-4"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${u.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${u.status}</span></td>
-            <td class="p-4 pr-6 text-right space-x-2">
+            <td class="p-4 pr-6 text-right space-x-1.5">
+              <button onclick="editUserEmail('${u.id}', '${u.username}', '${u.email || ''}')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-[11px]">Email</button>
               <button onclick="resetUserPin('${u.id}', '${u.username}')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[11px]">Đổi PIN</button>
               <button onclick="toggleUserStatus('${u.id}', '${u.status}')" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-[11px]">${u.status === 'ACTIVE' ? 'Khóa' : 'Mở'}</button>
             </td>
@@ -1430,12 +1433,36 @@
       }
     }
 
+    async function editUserEmail(id, username, currentEmail) {
+      const { value: email, isConfirmed } = await Swal.fire({
+        title: `Gán Gmail OTP cho ${username}`,
+        input: 'email',
+        inputValue: currentEmail || '',
+        inputPlaceholder: 'VD: gmhuy2004@gmail.com',
+        showCancelButton: true,
+        confirmButtonColor: '#0284c7',
+        confirmButtonText: 'Lưu Email',
+        cancelButtonText: 'Hủy'
+      });
+      if (!isConfirmed) return;
+      const res = await fetch(`/api/v1/auth/users/${id}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ email: email || null })
+      });
+      const json = await res.json();
+      if (!res.ok) return Swal.fire({ icon: 'error', title: 'Lỗi', text: json.message || 'Không thể cập nhật email' });
+      Swal.fire({ icon: 'success', title: 'Đã cập nhật Gmail', timer: 1000, showConfirmButton: false });
+      renderUsers();
+    }
+
     async function openCreateUserModal() {
       const { value: formVal, isConfirmed } = await Swal.fire({
         title: 'Thêm Nhân Viên Mới',
         html: `
           <div class="text-left space-y-3 text-xs">
             <input id="newUsername" class="w-full px-3 py-2 border rounded-xl" placeholder="Tên đăng nhập (VD: barista01)">
+            <input id="newEmail" type="email" class="w-full px-3 py-2 border rounded-xl" placeholder="Gmail nhân viên (VD: gmhuy2004@gmail.com)">
             <input id="newPassword" type="password" class="w-full px-3 py-2 border rounded-xl" placeholder="Mật khẩu (>= 6 ký tự)">
             <select id="newRole" class="w-full px-3 py-2 border rounded-xl">
               <option value="CASHIER">CASHIER (Thu ngân)</option>
@@ -1452,6 +1479,7 @@
         cancelButtonText: 'Hủy',
         preConfirm: () => ({
           username: document.getElementById('newUsername').value.trim(),
+          email: document.getElementById('newEmail').value.trim() || undefined,
           password: document.getElementById('newPassword').value,
           roleName: document.getElementById('newRole').value,
           posPin: document.getElementById('newPin').value.trim() || undefined

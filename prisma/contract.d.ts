@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'c74486cf74d1b56bc5bbaeb5e1d1ba33616058fd1657598815074c81578c28cc'>;
+  StorageHashBase<'5d96b43a4e8211c4d2afbd742d6a83384e0e35be7ae77a9b0ff6a718574a62ce'>;
 export type ExecutionHash =
-  ExecutionHashBase<'e03573b654384ed06dfe8cb781c98db6080e83088cf0b3a347f303b1bb70ad44'>;
+  ExecutionHashBase<'c345194921a90546561232fe390fff6526c7b50ae81aa0f587e846019e0463d2'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -416,6 +416,15 @@ export namespace Models {
     products: public_Product[];
     readonly [RelationKeys]?: 'children' | 'parent' | 'products';
   };
+  export type public_EmailOtp = {
+    code: FieldOutputTypes['public']['EmailOtp']['code'];
+    createdAt: FieldOutputTypes['public']['EmailOtp']['createdAt'];
+    email: FieldOutputTypes['public']['EmailOtp']['email'];
+    expiresAt: FieldOutputTypes['public']['EmailOtp']['expiresAt'];
+    id: FieldOutputTypes['public']['EmailOtp']['id'];
+    lastSentAt: FieldOutputTypes['public']['EmailOtp']['lastSentAt'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Ingredient = {
     costPrice: FieldOutputTypes['public']['Ingredient']['costPrice'];
     createdAt: FieldOutputTypes['public']['Ingredient']['createdAt'];
@@ -590,6 +599,7 @@ export namespace Models {
   };
   export type public_User = {
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
+    email: FieldOutputTypes['public']['User']['email'];
     id: FieldOutputTypes['public']['User']['id'];
     passwordHash: FieldOutputTypes['public']['User']['passwordHash'];
     posPin: FieldOutputTypes['public']['User']['posPin'];
@@ -608,6 +618,7 @@ export declare const models: {
   public: {
     Area: Models.public_Area;
     Category: Models.public_Category;
+    EmailOtp: Models.public_EmailOtp;
     Ingredient: Models.public_Ingredient;
     InventoryLog: Models.public_InventoryLog;
     ModifierRecipeItem: Models.public_ModifierRecipeItem;
@@ -730,6 +741,54 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly email_otps: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly email: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly expires_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly last_sent_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly otp_code: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['email'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [];
             };
             readonly ingredients: {
               columns: {
@@ -1885,6 +1944,12 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly email: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -1935,7 +2000,10 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['username'] }];
+              uniques: readonly [
+                { readonly columns: readonly ['username'] },
+                { readonly columns: readonly ['email'] },
+              ];
               indexes: readonly [
                 {
                   readonly name: 'users_role_id_idx_d9467c50';
@@ -2006,6 +2074,7 @@ type ContractBase = Omit<
   readonly roots: {
     readonly areas: { readonly namespace: 'public' & NamespaceId; readonly model: 'Area' };
     readonly categories: { readonly namespace: 'public' & NamespaceId; readonly model: 'Category' };
+    readonly email_otps: { readonly namespace: 'public' & NamespaceId; readonly model: 'EmailOtp' };
     readonly ingredients: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'Ingredient';
@@ -2158,6 +2227,59 @@ type ContractBase = Omit<
                 readonly name: { readonly column: 'name' };
                 readonly parentId: { readonly column: 'parent_id' };
                 readonly sortOrder: { readonly column: 'sort_order' };
+              };
+            };
+          };
+          readonly EmailOtp: {
+            readonly fields: {
+              readonly code: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly email: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly expiresAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly lastSentAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'email_otps';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly code: { readonly column: 'otp_code' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly email: { readonly column: 'email' };
+                readonly expiresAt: { readonly column: 'expires_at' };
+                readonly id: { readonly column: 'id' };
+                readonly lastSentAt: { readonly column: 'last_sent_at' };
               };
             };
           };
@@ -3327,6 +3449,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly email: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -3402,6 +3528,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
+                readonly email: { readonly column: 'email' };
                 readonly id: { readonly column: 'id' };
                 readonly passwordHash: { readonly column: 'password_hash' };
                 readonly posPin: { readonly column: 'pos_pin' };
@@ -3568,6 +3695,14 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'categories';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'email_otps';
             readonly field: 'id';
             readonly namespace: 'public';
           };

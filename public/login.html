@@ -25,13 +25,16 @@
       <p class="text-stone-500 text-sm mt-1">Đăng nhập tài khoản nhân viên hoặc quản trị</p>
     </div>
 
-    <!-- Tabs: Password vs POS PIN -->
+    <!-- Tabs: Password vs POS PIN vs OTP Gmail -->
     <div class="flex rounded-xl bg-stone-100 p-1 mb-6">
       <button id="tabPassword" onclick="switchTab('password')" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all bg-white text-stone-900 shadow-sm">
         <i class="fa-solid fa-key mr-1.5 text-amber-600"></i>Mật khẩu
       </button>
       <button id="tabPin" onclick="switchTab('pin')" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all text-stone-600 hover:text-stone-900">
         <i class="fa-solid fa-mobile-screen mr-1.5 text-amber-600"></i>Mã PIN POS
+      </button>
+      <button id="tabOtp" onclick="switchTab('otp')" class="flex-1 py-2 text-xs font-bold rounded-lg transition-all text-stone-600 hover:text-stone-900">
+        <i class="fa-solid fa-envelope mr-1.5 text-amber-600"></i>OTP Gmail
       </button>
     </div>
 
@@ -102,6 +105,40 @@
       </button>
     </form>
 
+    <!-- Form 3: Gmail OTP (RabbitMQ TTL 5m, 30s Cooldown) -->
+    <form id="formOtp" onsubmit="handleVerifyOtp(event)" class="space-y-4 hidden">
+      <div>
+        <label class="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-2">Gmail nhân viên</label>
+        <div class="flex gap-2">
+          <input type="email" id="otpEmailInput" required value="gmhuy2004@gmail.com" placeholder="gmhuy2004@gmail.com"
+            class="flex-1 px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-sm text-stone-900 outline-none transition font-medium">
+          <button type="button" id="btnSendOtp" onclick="handleSendOtp()"
+            class="px-3.5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs shrink-0 transition">
+            Gửi OTP
+          </button>
+        </div>
+        <p id="otpCooldownHint" class="text-[11px] text-stone-500 mt-1.5">
+          Gửi từ <b>minhhuy05062k4@gmail.com</b> · Đợi 30s giữa mỗi lần gửi lại.
+        </p>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-xs font-bold text-stone-700 uppercase tracking-wider">Mã OTP (6 số)</label>
+          <span id="otpExpiryBadge" class="hidden text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200"></span>
+        </div>
+        <input type="text" id="otpCodeInput" maxlength="6" inputmode="numeric" pattern="\d{6}" placeholder="••••••"
+          class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-stone-900 outline-none transition tracking-[0.4em] text-center text-lg font-extrabold">
+        <p class="text-[11px] text-stone-400 mt-1">Hiệu lực 5 phút · Gửi lại sẽ chỉ giữ mã OTP mới nhất.</p>
+      </div>
+
+      <button type="submit" id="btnVerifyOtp"
+        class="w-full py-3.5 px-4 rounded-xl bg-[#1C1917] hover:bg-stone-800 text-white font-bold text-sm transition active:scale-[0.99] flex items-center justify-center gap-2">
+        <span>Xác Nhận OTP &amp; Đăng Nhập</span>
+        <i class="fa-solid fa-arrow-right"></i>
+      </button>
+    </form>
+
     <!-- Quick Credentials Helper -->
     <div class="mt-8 pt-6 border-t border-stone-200 text-center">
       <p class="text-xs text-stone-500 mb-2 font-medium">Tài khoản thử nghiệm nhanh:</p>
@@ -117,22 +154,140 @@
   </div>
 
   <script>
+    let otpCooldownTimer = null;
+    let otpExpiryTimer = null;
+
     function switchTab(tab) {
       const tabPassword = document.getElementById('tabPassword');
       const tabPin = document.getElementById('tabPin');
+      const tabOtp = document.getElementById('tabOtp');
       const formPassword = document.getElementById('formPassword');
       const formPin = document.getElementById('formPin');
+      const formOtp = document.getElementById('formOtp');
 
-      if (tab === 'password') {
-        tabPassword.className = 'flex-1 py-2 text-xs font-bold rounded-lg transition-all bg-white text-stone-900 shadow-sm';
-        tabPin.className = 'flex-1 py-2 text-xs font-bold rounded-lg transition-all text-stone-600 hover:text-stone-900';
-        formPassword.classList.remove('hidden');
-        formPin.classList.add('hidden');
-      } else {
-        tabPin.className = 'flex-1 py-2 text-xs font-bold rounded-lg transition-all bg-white text-stone-900 shadow-sm';
-        tabPassword.className = 'flex-1 py-2 text-xs font-bold rounded-lg transition-all text-stone-600 hover:text-stone-900';
-        formPin.classList.remove('hidden');
-        formPassword.classList.add('hidden');
+      const activeCls = 'flex-1 py-2 text-xs font-bold rounded-lg transition-all bg-white text-stone-900 shadow-sm';
+      const inactiveCls = 'flex-1 py-2 text-xs font-bold rounded-lg transition-all text-stone-600 hover:text-stone-900';
+
+      tabPassword.className = tab === 'password' ? activeCls : inactiveCls;
+      tabPin.className = tab === 'pin' ? activeCls : inactiveCls;
+      tabOtp.className = tab === 'otp' ? activeCls : inactiveCls;
+
+      formPassword.classList.toggle('hidden', tab !== 'password');
+      formPin.classList.toggle('hidden', tab !== 'pin');
+      formOtp.classList.toggle('hidden', tab !== 'otp');
+    }
+
+    function startOtpCooldown(seconds = 30) {
+      const btn = document.getElementById('btnSendOtp');
+      if (otpCooldownTimer) clearInterval(otpCooldownTimer);
+      let left = seconds;
+      btn.disabled = true;
+      btn.textContent = `Đợi ${left}s`;
+      otpCooldownTimer = setInterval(() => {
+        left--;
+        if (left <= 0) {
+          clearInterval(otpCooldownTimer);
+          btn.disabled = false;
+          btn.textContent = 'Gửi lại OTP';
+        } else {
+          btn.textContent = `Đợi ${left}s`;
+        }
+      }, 1000);
+    }
+
+    function startOtpExpiry(seconds = 300) {
+      const badge = document.getElementById('otpExpiryBadge');
+      if (otpExpiryTimer) clearInterval(otpExpiryTimer);
+      let left = seconds;
+      badge.classList.remove('hidden');
+      const render = () => {
+        const m = String(Math.floor(left / 60)).padStart(2, '0');
+        const s = String(left % 60).padStart(2, '0');
+        badge.textContent = `Hết hạn sau ${m}:${s}`;
+      };
+      render();
+      otpExpiryTimer = setInterval(() => {
+        left--;
+        if (left <= 0) {
+          clearInterval(otpExpiryTimer);
+          badge.textContent = 'OTP đã hết hạn';
+        } else {
+          render();
+        }
+      }, 1000);
+    }
+
+    async function handleSendOtp() {
+      const email = document.getElementById('otpEmailInput').value.trim();
+      const btn = document.getElementById('btnSendOtp');
+      const hint = document.getElementById('otpCooldownHint');
+      if (!email) {
+        return Swal.fire({ icon: 'warning', title: 'Vui lòng nhập Gmail nhân viên' });
+      }
+      btn.disabled = true;
+      btn.textContent = 'Đang gửi...';
+      try {
+        const res = await fetch('/api/v1/auth/otp/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          btn.disabled = false;
+          btn.textContent = 'Gửi OTP';
+          throw new Error(json.message || 'Không thể gửi mã OTP');
+        }
+        const data = json.data || json;
+        hint.innerHTML = `<span class="text-emerald-700 font-semibold">${data.message}</span>`;
+        startOtpCooldown(data.resendCooldownSeconds || 30);
+        startOtpExpiry(data.expiresInSeconds || 300);
+        Swal.fire({
+          icon: data.smtpConfigured ? 'success' : 'info',
+          title: data.smtpConfigured ? 'Đã gửi OTP qua Gmail!' : 'Đã tạo OTP (Chưa cấu hình MAIL_PASS)',
+          text: data.message,
+          timer: 2500,
+          showConfirmButton: false
+        });
+      } catch (err) {
+        Swal.fire({ icon: 'error', title: 'Gửi OTP thất bại', text: err.message });
+      }
+    }
+
+    async function handleVerifyOtp(e) {
+      e.preventDefault();
+      const email = document.getElementById('otpEmailInput').value.trim();
+      const otp = document.getElementById('otpCodeInput').value.trim();
+      const btn = document.getElementById('btnVerifyOtp');
+      if (!email || otp.length !== 6) {
+        return Swal.fire({ icon: 'warning', title: 'Nhập đủ Gmail và mã OTP 6 chữ số' });
+      }
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>Đang xác thực...';
+      try {
+        const res = await fetch('/api/v1/auth/otp/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, otp })
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message || 'Xác thực OTP thất bại');
+        const authData = json.data || json;
+        localStorage.setItem('auth_token', authData.accessToken);
+        localStorage.setItem('auth_user', JSON.stringify(authData.user));
+        const userRole = authData.user.role || authData.user.roleName || 'CASHIER';
+        Swal.fire({
+          icon: 'success',
+          title: 'Đăng nhập OTP thành công!',
+          text: `Xin chào, ${authData.user.username} (${userRole})`,
+          timer: 1200,
+          showConfirmButton: false
+        }).then(() => redirectAfterLogin(userRole));
+      } catch (err) {
+        Swal.fire({ icon: 'error', title: 'OTP không hợp lệ', text: err.message });
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Xác Nhận OTP &amp; Đăng Nhập</span><i class="fa-solid fa-arrow-right"></i>';
       }
     }
 

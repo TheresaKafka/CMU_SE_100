@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsEmail,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -31,4 +32,9 @@ export class RegisterDto {
   @Length(4, 6, { message: 'Mã PIN POS phải từ 4 đến 6 chữ số' })
   @Matches(/^\d+$/, { message: 'Mã PIN POS chỉ được chứa chữ số' })
   posPin?: string;
+
+  @ApiPropertyOptional({ example: 'gmhuy2004@gmail.com', description: 'Email Gmail nhân viên để nhận OTP đăng nhập' })
+  @IsOptional()
+  @IsEmail({}, { message: 'Email không đúng định dạng' })
+  email?: string;
 }

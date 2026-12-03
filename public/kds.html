@@ -259,8 +259,30 @@
       }
     }
 
+    function isTokenExpired(tok) {
+      try {
+        const parts = tok.split('.');
+        if (parts.length !== 3) return true;
+        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return !payload.exp || (payload.exp * 1000) <= Date.now();
+      } catch {
+        return true;
+      }
+    }
+
+    function redirectToKdsLogin() {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_user');
+      window.location.href = '/login.html?redirect=/kds.html';
+    }
+
     // Initialize
     async function init() {
+      const token = localStorage.getItem('auth_token');
+      if (!token || isTokenExpired(token)) {
+        redirectToKdsLogin();
+        return;
+      }
       await Promise.all([loadInitialOrders(), loadHistory()]);
       connectSocket();
       setInterval(updateTimers, 1000);
@@ -426,6 +448,10 @@
         const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
 
         const res = await fetch('/api/v1/orders?status=COMPLETED&limit=100', { headers });
+        if (res.status === 401) {
+          redirectToKdsLogin();
+          return;
+        }
         const json = await res.json();
         const data = json.data || json || [];
 
@@ -569,7 +595,18 @@
         badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span><span>Real-Time</span>';
       });
 
+      socket.on('auth_error', () => {
+        redirectToKdsLogin();
+      });
+
       socket.on('disconnect', () => {
+        const curToken = localStorage.getItem('auth_token');
+        if (!curToken || isTokenExpired(curToken)) {
+          badge.className = 'ml-2 px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 bg-amber-950/70 text-amber-300 border border-amber-800/60 cursor-pointer';
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span>Hết phiên · Đăng nhập lại</span>';
+          badge.onclick = redirectToKdsLogin;
+          return;
+        }
         badge.className = 'ml-2 px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 bg-rose-950/70 text-rose-400 border border-rose-800/60';
         badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>Mất kết nối</span>';
       });
@@ -646,6 +683,10 @@
         const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
 
         const res = await fetch('/api/v1/orders?limit=50', { headers });
+        if (res.status === 401) {
+          redirectToKdsLogin();
+          return;
+        }
         const json = await res.json();
         const data = json.data || json || [];
 

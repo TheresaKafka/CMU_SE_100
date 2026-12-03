@@ -7,3 +7,4 @@ import { KafkaService } from './kafka.service.js';
   exports: [KafkaService],
 })
 export class KafkaModule {}
+

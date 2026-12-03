@@ -683,8 +683,21 @@
     let tables = [];
     let orders = [];
 
+    function isTokenExpired(tok) {
+      try {
+        const parts = tok.split('.');
+        if (parts.length !== 3) return true;
+        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return !payload.exp || (payload.exp * 1000) <= Date.now();
+      } catch {
+        return true;
+      }
+    }
+
     // Auth verification
-    if (!token || !user) {
+    if (!token || !user || isTokenExpired(token)) {
+      localStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_user');
       window.location.href = '/login.html?redirect=/admin.html';
     }
 

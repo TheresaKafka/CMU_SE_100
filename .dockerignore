@@ -4,5 +4,8 @@ dist
 .env.*
 .git
 .agents
+.claude
+.cursor
+.devin
 *.log
 

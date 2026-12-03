@@ -55,6 +55,7 @@ export class KdsGateway
     const token = this.extractToken(client);
     if (!token) {
       this.logger.warn(`Từ chối kết nối KDS chưa xác thực: ${client.id}`);
+      client.emit('auth_error', { message: 'Vui lòng đăng nhập để kết nối KDS' });
       client.disconnect(true);
       return;
     }
@@ -71,6 +72,7 @@ export class KdsGateway
       );
     } catch {
       this.logger.warn(`Từ chối kết nối KDS token không hợp lệ: ${client.id}`);
+      client.emit('auth_error', { message: 'Phiên đăng nhập KDS đã hết hạn' });
       client.disconnect(true);
     }
   }

@@ -66,3 +66,4 @@ export class PaymentEventsConsumer implements OnModuleInit {
     });
   }
 }
+

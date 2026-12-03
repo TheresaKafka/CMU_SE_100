@@ -694,12 +694,28 @@
       }
     }
 
-    // Auth verification
-    if (!token || !user || isTokenExpired(token)) {
+    function forceAdminRelogin() {
       localStorage.removeItem('auth_token');
       localStorage.removeItem('auth_user');
       window.location.href = '/login.html?redirect=/admin.html';
     }
+
+    // Auth verification
+    if (!token || !user || isTokenExpired(token)) {
+      forceAdminRelogin();
+    }
+
+    // Force re-login if token expires mid-session (401 or 24h expiry)
+    const _origAdminFetch = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const res = await _origAdminFetch(...args);
+      if (res.status === 401) forceAdminRelogin();
+      return res;
+    };
+    setInterval(() => {
+      const t = localStorage.getItem('auth_token');
+      if (!t || isTokenExpired(t)) forceAdminRelogin();
+    }, 60000);
 
     document.getElementById('adminUserLbl').textContent = user ? user.username : 'Admin';
 

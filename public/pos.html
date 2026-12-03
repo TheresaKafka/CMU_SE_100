@@ -545,12 +545,28 @@
       }
     }
 
-    // Check Auth
-    if (!token || !user || isTokenExpired(token)) {
+    function forcePosRelogin() {
       localStorage.removeItem('auth_token');
       localStorage.removeItem('auth_user');
       window.location.href = '/login.html?redirect=/pos.html';
     }
+
+    // Check Auth
+    if (!token || !user || isTokenExpired(token)) {
+      forcePosRelogin();
+    }
+
+    // Force re-login if token expires mid-session (401 or 24h expiry)
+    const _origPosFetch = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const res = await _origPosFetch(...args);
+      if (res.status === 401) forcePosRelogin();
+      return res;
+    };
+    setInterval(() => {
+      const t = localStorage.getItem('auth_token');
+      if (!t || isTokenExpired(t)) forcePosRelogin();
+    }, 60000);
 
     document.getElementById('cashierName').textContent = user ? user.username : 'Thu ngân';
 
@@ -637,6 +653,9 @@
       try {
         socket = io('/kds', {
           auth: { token: token || '' }
+        });
+        socket.on('auth_error', () => {
+          forcePosRelogin();
         });
         socket.on('connect', () => {
           console.log('[KDS Socket] POS đã kết nối tới /kds:', socket.id);

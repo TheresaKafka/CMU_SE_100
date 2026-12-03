@@ -15,7 +15,7 @@ import { JwtStrategy } from './jwt.strategy.js';
       useFactory: (configService: ConfigService) => ({
         secret: configService.get<string>('JWT_SECRET') || 'cmu-se-100-jwt-secret-key-pos-system',
         signOptions: {
-          expiresIn: (configService.get<string>('JWT_EXPIRES_IN') || '7d') as `${number}${'s' | 'm' | 'h' | 'd'}`,
+          expiresIn: (configService.get<string>('JWT_EXPIRES_IN') || '24h') as `${number}${'s' | 'm' | 'h' | 'd'}`,
         },
       }),
     }),

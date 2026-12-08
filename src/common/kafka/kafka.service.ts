@@ -1,8 +1,8 @@
 import {
   Injectable,
   Logger,
+  OnApplicationBootstrap,
   OnModuleDestroy,
-  OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Consumer, Kafka, Producer, SASLOptions, logLevel } from 'kafkajs';
@@ -10,7 +10,7 @@ import { Consumer, Kafka, Producer, SASLOptions, logLevel } from 'kafkajs';
 export type KafkaMessageHandler = (payload: Record<string, any>) => Promise<void>;
 
 @Injectable()
-export class KafkaService implements OnModuleInit, OnModuleDestroy {
+export class KafkaService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(KafkaService.name);
   private kafka: Kafka | null = null;
   private producer: Producer | null = null;
@@ -29,7 +29,7 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
 
   constructor(private readonly configService: ConfigService) {}
 
-  async onModuleInit(): Promise<void> {
+  async onApplicationBootstrap(): Promise<void> {
     const brokersRaw = this.configService.get<string>('KAFKA_BROKERS')?.trim();
     if (!brokersRaw) {
       this.logger.warn(

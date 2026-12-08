@@ -5,7 +5,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Consumer, Kafka, Producer, logLevel } from 'kafkajs';
+import { Consumer, Kafka, Producer, SASLOptions, logLevel } from 'kafkajs';
 
 export type KafkaMessageHandler = (payload: Record<string, any>) => Promise<void>;
 
@@ -51,23 +51,45 @@ export class KafkaService implements OnModuleInit, OnModuleDestroy {
     const groupId =
       this.configService.get<string>('KAFKA_GROUP_ID') || 'coffee-pos-payment-workers';
 
-    const username = this.configService.get<string>('KAFKA_USERNAME');
-    const password = this.configService.get<string>('KAFKA_PASSWORD');
-    const useSsl = this.configService.get<string>('KAFKA_SSL') === 'true';
+    const username = this.configService.get<string>('KAFKA_USERNAME')?.trim();
+    const password = this.configService.get<string>('KAFKA_PASSWORD')?.trim();
+    const useSsl = this.configService.get<string>('KAFKA_SSL')?.trim() === 'true';
+    const saslMechanismRaw = (
+      this.configService.get<string>('KAFKA_SASL_MECHANISM')?.trim().toLowerCase() ||
+      'plain'
+    );
+    const sasl: SASLOptions | undefined =
+      username && password
+        ? saslMechanismRaw === 'scram-sha-256'
+          ? { mechanism: 'scram-sha-256', username, password }
+          : saslMechanismRaw === 'scram-sha-512'
+            ? { mechanism: 'scram-sha-512', username, password }
+            : { mechanism: 'plain', username, password }
+        : undefined;
+    const normalizePem = (key: string) =>
+      this.configService.get<string>(key)?.replace(/\\n/g, '\n').trim() || undefined;
+    const caCert = normalizePem('KAFKA_CA_CERT');
+    const clientCert = normalizePem('KAFKA_SSL_CERT');
+    const clientKey = normalizePem('KAFKA_SSL_KEY');
+    const hasCustomSsl = Boolean(caCert || (clientCert && clientKey));
+    const sslConfig =
+      useSsl || hasCustomSsl
+        ? hasCustomSsl
+          ? {
+              ...(caCert ? { ca: [caCert] } : {}),
+              ...(clientCert && clientKey ? { cert: clientCert, key: clientKey } : {}),
+              rejectUnauthorized: true,
+            }
+          : true
+        : undefined;
 
     try {
       this.kafka = new Kafka({
         clientId,
         brokers,
-        ssl: useSsl || undefined,
-        sasl:
-          username && password
-            ? {
-                mechanism: 'plain',
-                username,
-                password,
-              }
-            : undefined,
+        connectionTimeout: 10000,
+        ssl: sslConfig,
+        sasl,
         logLevel: logLevel.WARN,
         retry: {
           initialRetryTime: 300,

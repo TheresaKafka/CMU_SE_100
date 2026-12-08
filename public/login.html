@@ -118,7 +118,7 @@
           </button>
         </div>
         <p id="otpCooldownHint" class="text-[11px] text-stone-500 mt-1.5">
-          Gửi từ <b>minhhuy05062k4@gmail.com</b> · Đợi 30s giữa mỗi lần gửi lại.
+          Gửi từ <b>truongminhhuy2@dtu.edu.vn</b> · Đợi 30s giữa mỗi lần gửi lại.
         </p>
       </div>
 
@@ -224,6 +224,7 @@
       if (!email) {
         return Swal.fire({ icon: 'warning', title: 'Vui lòng nhập Gmail nhân viên' });
       }
+      let cooldownStarted = false;
       btn.disabled = true;
       btn.textContent = 'Đang gửi...';
       try {
@@ -232,25 +233,34 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email })
         });
-        const json = await res.json();
+        let json = {};
+        try {
+          json = await res.json();
+        } catch {
+          json = {};
+        }
         if (!res.ok) {
-          btn.disabled = false;
-          btn.textContent = 'Gửi OTP';
-          throw new Error(json.message || 'Không thể gửi mã OTP');
+          throw new Error(json.message || `Không thể gửi mã OTP (HTTP ${res.status})`);
         }
         const data = json.data || json;
-        hint.innerHTML = `<span class="text-emerald-700 font-semibold">${data.message}</span>`;
-        startOtpCooldown(data.resendCooldownSeconds || 30);
-        startOtpExpiry(data.expiresInSeconds || 300);
+        const msgText = data?.message || json?.message || `Đã tạo mã OTP cho ${email}.`;
+        hint.innerHTML = `<span class="text-emerald-700 font-semibold">${msgText}</span>`;
+        startOtpCooldown(data?.resendCooldownSeconds || 30);
+        cooldownStarted = true;
+        startOtpExpiry(data?.expiresInSeconds || 300);
         Swal.fire({
-          icon: data.smtpConfigured ? 'success' : 'info',
-          title: data.smtpConfigured ? 'Đã gửi OTP qua Gmail!' : 'Đã tạo OTP (Chưa cấu hình MAIL_PASS)',
-          text: data.message,
+          icon: data?.smtpConfigured ? 'success' : 'info',
+          title: data?.smtpConfigured ? 'Đã gửi OTP qua Gmail!' : 'Đã tạo OTP (Chưa cấu hình kênh gửi mail)',
+          text: msgText,
           timer: 2500,
           showConfirmButton: false
         });
       } catch (err) {
-        Swal.fire({ icon: 'error', title: 'Gửi OTP thất bại', text: err.message });
+        if (!cooldownStarted) {
+          btn.disabled = false;
+          btn.textContent = 'Gửi OTP';
+        }
+        Swal.fire({ icon: 'error', title: 'Gửi OTP thất bại', text: err.message || 'Lỗi kết nối máy chủ' });
       }
     }
 

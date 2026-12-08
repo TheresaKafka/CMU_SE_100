@@ -92,7 +92,7 @@ Trong vận hành chuỗi cửa hàng cà phê và F&B hiện đại, các quy t
 
 | Mã | Nhóm chức năng | Mô tả yêu cầu chi tiết |
 | :--- | :--- | :--- |
-| **FR-01** | **Xác thực & Phân quyền (Auth & RBAC)** | - Hỗ trợ 3 hình thức đăng nhập: Username/Password, Mã PIN POS (4–6 số), và OTP Gmail 6 số.<br>- OTP Gmail gửi từ `minhhuy05062k4@gmail.com` tới Gmail nhân viên, kiểm soát bởi RabbitMQ: hiệu lực **5 phút**, cooldown **30 giây** giữa 2 lần gửi lại, gửi lại sẽ hủy OTP cũ và **chỉ giữ OTP mới nhất**.<br>- Cấp JWT Access Token thời hạn **24 giờ (1 ngày)**; hết hạn tự động đăng xuất và yêu cầu đăng nhập lại trên POS, KDS và Admin.<br>- Phân quyền RBAC (`ADMIN`, `MANAGER`, `CASHIER`, `BARISTA`) qua `JwtAuthGuard` và `RolesGuard`. |
+| **FR-01** | **Xác thực & Phân quyền (Auth & RBAC)** | - Hỗ trợ 3 hình thức đăng nhập: Username/Password, Mã PIN POS (4–6 số), và OTP Gmail 6 số.<br>- OTP Gmail gửi từ `truongminhhuy2@dtu.edu.vn` tới Gmail nhân viên, kiểm soát bởi RabbitMQ: hiệu lực **5 phút**, cooldown **30 giây** giữa 2 lần gửi lại, gửi lại sẽ hủy OTP cũ và **chỉ giữ OTP mới nhất**.<br>- Cấp JWT Access Token thời hạn **24 giờ (1 ngày)**; hết hạn tự động đăng xuất và yêu cầu đăng nhập lại trên POS, KDS và Admin.<br>- Phân quyền RBAC (`ADMIN`, `MANAGER`, `CASHIER`, `BARISTA`) qua `JwtAuthGuard` và `RolesGuard`. |
 | **FR-02** | **Quản lý Ca làm việc & Z-Report** | - Thu ngân phải mở ca (`startingCash`) trước khi tạo đơn.<br>- Thống kê doanh thu tạm tính trong ca theo từng kênh (`CASH`, `QR`, `CARD`).<br>- Chốt ca nhập `actualEndingCash`, tự động tính tiền mặt kỳ vọng (`startingCash + cashRevenue`) và độ chênh lệch (`discrepancy`) phục vụ báo cáo Z-Report. |
 | **FR-03** | **Bán hàng tại quầy (POS)** | - Hiển thị thực đơn theo danh mục, tìm kiếm món, chọn tùy biến (`ProductOption` bắt buộc hoặc tùy chọn như Size, Đường, Đá, Topping) kèm ảnh sản phẩm.<br>- Hỗ trợ giảm giá (`%` hoặc `VNĐ`) kèm lý do, ghi chú từng món và ghi chú toàn đơn hàng.<br>- Chọn phục vụ tại bàn (`DINE_IN`) hoặc mang đi (`TAKE_AWAY`); chuyển bàn/ghép bàn (`POST /tables/transfer`) và tách đơn (`POST /orders/:id/split`).<br>- Tính tiền khách đưa (`cashReceived`) và tiền thối (`changeAmount`), hiển thị đầy đủ trên hóa đơn nhiệt K80.<br>- Lưu nháp giỏ hàng vào `localStorage` (`pos_cart_draft`) và cảnh báo khi mất kết nối mạng. |
 | **FR-04** | **Thanh toán đa kênh & Kafka** | - Hỗ trợ Tiền mặt (`CASH`), Quẹt thẻ (`CARD`) và VietQR động (`QR` qua SePay).<br>- Sinh mã QR kèm nội dung chuyển khoản duy nhất `DH<8-ký-tự-UUID>`.<br>- Tiếp nhận SePay Webhook IPN (có cơ chế Idempotent tránh xử lý trùng).<br>- Tách quy trình thanh toán qua Kafka topic `pos.payment.completed`: bước xác nhận `PAID` phản hồi ngay lập tức; bước trừ kho BOM và bắn `order.paid` chạy bất đồng bộ có retry 3 lần + DLQ. |
@@ -192,7 +192,7 @@ flowchart LR
 1. Nhân viên chọn tab **OTP Gmail**, nhập email đã liên kết trong DB (ví dụ: `gmhuy2004@gmail.com`).
 2. Backend kiểm tra tài khoản `ACTIVE` và kiểm tra `lastSentAt`: nếu chưa đủ **30 giây** từ lần gửi trước thì từ chối yêu cầu.
 3. Sinh mã OTP 6 số ngẫu nhiên (`crypto.randomInt`), ghi đè bản ghi duy nhất theo `email` trong `email_otps` với `expiresAt = now + 5 phút` (đảm bảo **chỉ giữ lại OTP mới nhất**).
-4. Đẩy job sang **RabbitMQ**: queue `auth.otp.send` để Nodemailer gửi Gmail từ `minhhuy05062k4@gmail.com`, và queue `auth.otp.ttl` (`messageTtl = 300.000ms`) trỏ vào Dead-Letter Exchange `auth.otp.dlx` → `auth.otp.expired` để tự động dọn OTP khi hết hạn 5 phút.
+4. Đẩy job sang **RabbitMQ**: queue `auth.otp.send` để Nodemailer gửi Gmail từ `truongminhhuy2@dtu.edu.vn`, và queue `auth.otp.ttl` (`messageTtl = 300.000ms`) trỏ vào Dead-Letter Exchange `auth.otp.dlx` → `auth.otp.expired` để tự động dọn OTP khi hết hạn 5 phút.
 5. Nhân viên nhập OTP 6 số để xác thực; hệ thống đối chiếu, xóa OTP đã dùng và cấp JWT Access Token 24h.
 
 ---
@@ -519,7 +519,7 @@ flowchart LR
     SePay -->|"Webhook IPN biến động số dư"| Core
     Core -->|"Yêu cầu tạo ảnh QR động"| SePay
 
-    Core -->|"Gửi OTP 6 số (minhhuy05062k4)"| Gmail
+    Core -->|"Gửi OTP 6 số (truongminhhuy2)"| Gmail
     Gmail -->|"Chuyển OTP tới nhân viên (gmhuy2004)"| Cashier
 ```
 
@@ -625,7 +625,7 @@ flowchart TD
 
     subgraph Infra["Hạ tầng Lưu trữ & Dịch vụ ngoài"]
         PG["Supabase PostgreSQL (Prisma 8 ORM)"]
-        Gmail["Gmail SMTP (minhhuy05062k4@gmail.com)"]
+        Gmail["Gmail SMTP (truongminhhuy2@dtu.edu.vn)"]
         SePay["SePay VietQR & IPN Webhook"]
     end
 
@@ -729,7 +729,7 @@ sequenceDiagram
     participant Auth as AuthController / Service
     participant DB as PostgreSQL (users, email_otps)
     participant RMQ as RabbitMQ (send + ttl 5m -> dlx)
-    participant Gmail as Gmail SMTP (minhhuy05062k4)
+    participant Gmail as Gmail SMTP (truongminhhuy2)
 
     Staff->>Auth: POST /auth/otp/request { email: gmhuy2004@gmail.com }
     Auth->>DB: Check User by email & ACTIVE
@@ -824,7 +824,7 @@ Hệ thống áp dụng ngôn ngữ thiết kế **Warm Flat Craft & High-Contra
 | :---: | :--- | :--- | :--- | :---: |
 | 1 | **Khởi tạo & Kiến trúc** | Thiết lập NestJS 12 ESM, ValidationPipe, Global Filter/Interceptor, Swagger OpenAPI | [main.ts](file:///e:/CMU-SE-100/src/main.ts), [app.module.ts](file:///e:/CMU-SE-100/src/app.module.ts) | Hoàn thành |
 | 2 | **Cơ sở dữ liệu (Prisma 8)** | Thiết kế `contract.prisma` (19 models), emit `contract.json`/`contract.d.ts`, migrate lên Supabase PostgreSQL | [contract.prisma](file:///e:/CMU-SE-100/prisma/contract.prisma), [prisma.service.ts](file:///e:/CMU-SE-100/src/common/prisma/prisma.service.ts) | Hoàn thành |
-| 3 | **Auth, RBAC & OTP Gmail** | Đăng nhập Password/PIN, JWT 24h & auto re-login khi hết hạn; tích hợp RabbitMQ TTL 5p + cooldown 30s + Nodemailer gửi từ `minhhuy05062k4@gmail.com` tới `gmhuy2004@gmail.com`; CRUD nhân viên | [auth.service.ts](file:///e:/CMU-SE-100/src/modules/auth/auth.service.ts), [mail.service.ts](file:///e:/CMU-SE-100/src/modules/auth/mail.service.ts), [rabbitmq.service.ts](file:///e:/CMU-SE-100/src/common/rabbitmq/rabbitmq.service.ts) | Hoàn thành |
+| 3 | **Auth, RBAC & OTP Gmail** | Đăng nhập Password/PIN, JWT 24h & auto re-login khi hết hạn; tích hợp RabbitMQ TTL 5p + cooldown 30s + Nodemailer gửi từ `truongminhhuy2@dtu.edu.vn` tới `gmhuy2004@gmail.com`; CRUD nhân viên | [auth.service.ts](file:///e:/CMU-SE-100/src/modules/auth/auth.service.ts), [mail.service.ts](file:///e:/CMU-SE-100/src/modules/auth/mail.service.ts), [rabbitmq.service.ts](file:///e:/CMU-SE-100/src/common/rabbitmq/rabbitmq.service.ts) | Hoàn thành |
 | 4 | **Menu, Khu vực & Bàn** | CRUD Danh mục, Sản phẩm (kèm `imageUrl`), Modifiers; CRUD Khu vực, Bàn & Chuyển/Ghép bàn transactional | [products.service.ts](file:///e:/CMU-SE-100/src/modules/products/products.service.ts), [tables.controller.ts](file:///e:/CMU-SE-100/src/modules/tables/tables.controller.ts) | Hoàn thành |
 | 5 | **Orders & POS** | Tạo đơn transactional chống double-submit, giảm giá, ghi chú món/đơn, tiền khách đưa & tiền thối, tách đơn (Split Bill), tối ưu `getOrderAnalytics()` | [orders.service.ts](file:///e:/CMU-SE-100/src/modules/orders/orders.service.ts), [orders.controller.ts](file:///e:/CMU-SE-100/src/modules/orders/orders.controller.ts) | Hoàn thành |
 | 6 | **Thanh toán SePay & Kafka** | Tạo mã VietQR động, xử lý SePay Webhook IPN; tách luồng hậu thanh toán qua Kafka (`pos.payment.completed`, retry 3x + DLQ, idempotency trừ kho) | [payments.service.ts](file:///e:/CMU-SE-100/src/modules/payments/payments.service.ts), [kafka.service.ts](file:///e:/CMU-SE-100/src/common/kafka/kafka.service.ts), [payment-events.consumer.ts](file:///e:/CMU-SE-100/src/modules/payments/payment-events.consumer.ts) | Hoàn thành |

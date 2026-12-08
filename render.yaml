@@ -24,6 +24,29 @@ services:
       - key: SEPAY_BANK
         value: MBBank
       - key: MAIL_USER
-        value: minhhuy05062k4@gmail.com
+        value: truongminhhuy2@dtu.edu.vn
       - key: MAIL_PASS
         sync: false
+      - key: MAIL_WEBHOOK_URL
+        sync: false
+      - key: MAIL_WEBHOOK_SECRET
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+      - key: KAFKA_BROKERS
+        sync: false
+      - key: KAFKA_SSL
+        value: "true"
+      - key: KAFKA_SASL_MECHANISM
+        value: plain
+      - key: KAFKA_USERNAME
+        sync: false
+      - key: KAFKA_PASSWORD
+        sync: false
+      - key: KAFKA_CA_CERT
+        sync: false
+      - key: KAFKA_SSL_CERT
+        sync: false
+      - key: KAFKA_SSL_KEY
+        sync: false
+

@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: cmu-se-100-coffee-pos
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /api/v1/products
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 24h
+      - key: SEPAY_API_KEY
+        sync: false
+      - key: SEPAY_ACC_NUMBER
+        value: "0388999999"
+      - key: SEPAY_BANK
+        value: MBBank
+      - key: MAIL_USER
+        value: minhhuy05062k4@gmail.com
+      - key: MAIL_PASS
+        sync: false
